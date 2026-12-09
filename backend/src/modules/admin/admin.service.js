@@ -115,6 +115,53 @@ const roleWithCount = (role) => ({
   userCount: role._count?.users || 0,
 });
 
+
+export async function listOrders({ query = "", status = "all" } = {}) {
+  const keyword = String(query).trim();
+  const where = {};
+  if (keyword) {
+    where.OR = [
+      { orderCode: { contains: keyword, mode: "insensitive" } },
+      { user: { name: { contains: keyword, mode: "insensitive" } } },
+      { user: { email: { contains: keyword, mode: "insensitive" } } },
+      { event: { title: { contains: keyword, mode: "insensitive" } } },
+    ];
+  }
+  const statusMap = { paid: ["PAID", "SUCCESS"], pending: ["PENDING"], refunded: ["REFUNDED"] };
+  if (statusMap[status]) where.paymentStatus = { in: statusMap[status] };
+
+  const orders = await prisma.order.findMany({
+    where,
+    orderBy: { createdAt: "desc" },
+    include: {
+      user: { select: { name: true, email: true } },
+      event: { select: { title: true } },
+      payment: { select: { method: true, status: true, transactionCode: true } },
+    },
+  });
+
+  return orders.map((order) => {
+    const paymentStatus = order.paymentStatus;
+    const normalizedStatus = paymentStatus === "PAID" || paymentStatus === "SUCCESS"
+      ? "paid"
+      : paymentStatus === "PENDING"
+        ? "pending"
+        : paymentStatus === "REFUNDED"
+          ? "refunded"
+          : "cancelled";
+    return {
+      id: order.orderCode,
+      customer: order.user?.name || order.user?.email || "—",
+      email: order.user?.email || "",
+      event: order.event?.title || "—",
+      amount: Number(order.totalAmount),
+      status: normalizedStatus,
+      method: order.payment?.method || "—",
+      transactionCode: order.payment?.transactionCode || "",
+      createdAt: order.createdAt,
+    };
+  });
+}
 export async function listRoles() {
   const roles = await prisma.role.findMany({
     include: { _count: { select: { users: true } } },

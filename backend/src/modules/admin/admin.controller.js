@@ -38,6 +38,10 @@ export async function listRoles(_req, res) {
   send(res, { roles: await adminService.listRoles() });
 }
 
+export async function listOrders(req, res) {
+  send(res, { orders: await adminService.listOrders(req.query) });
+}
+
 export async function createRole(req, res) {
   send(res, { role: await adminService.createRole(req.body) }, 201);
 }
