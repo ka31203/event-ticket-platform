@@ -17,6 +17,8 @@ export const adminApi = {
   createRole: (payload) => api.post("/admin/roles", payload).then(unwrap).then((data) => data.role),
   updateRole: (key, payload) => api.put(`/admin/roles/${key}`, payload).then(unwrap).then((data) => data.role),
   deleteRole: (key) => api.delete(`/admin/roles/${key}`).then(unwrap).then((data) => data.deleted),
+
+  listOrders: (params = {}) => api.get("/admin/orders", { params }).then(unwrap).then((data) => data.orders),
 };
 
 export const apiMessage = (error, fallback = "Không thể hoàn tất thao tác.") =>

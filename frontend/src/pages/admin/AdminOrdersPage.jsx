@@ -1,27 +1,63 @@
-import { useMemo, useState } from "react";
-import { Eye, Search } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { Eye, RefreshCw, Search } from "lucide-react";
 import { recentOrders } from "../../data/admin.js";
+import { adminApi, apiMessage } from "../../services/adminApi.js";
 import { formatVnd } from "../../utils/format.js";
+import { useAppStore } from "../../store/appStore.js";
 import Modal from "../../components/Modal.jsx";
 import StatusBadge from "../../components/StatusBadge.jsx";
 import EmptyState from "../../components/EmptyState.jsx";
 import { AdminCard, AdminPageHeader, Currency, TableShell } from "./AdminParts.jsx";
 
+const formatDateTime = (value) => {
+  if (!value) return "—";
+  if (typeof value === "string" && /^\d{2}\/\d{2}\/\d{4}/.test(value)) return value;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return String(value);
+  return date.toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit", year: "numeric" });
+};
+
+const normalizeOrder = (order) => ({
+  ...order,
+  createdAt: formatDateTime(order.createdAt),
+});
+
 export default function AdminOrdersPage() {
+  const pushToast = useAppStore((state) => state.pushToast);
+  const [orders, setOrders] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [offline, setOffline] = useState(false);
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("all");
   const [detail, setDetail] = useState(null);
 
+  const load = async () => {
+    setLoading(true);
+    try {
+      const data = await adminApi.listOrders();
+      setOrders((Array.isArray(data) ? data : []).map(normalizeOrder));
+      setOffline(false);
+    } catch (error) {
+      setOrders(recentOrders.map(normalizeOrder));
+      setOffline(true);
+      pushToast({ type: "warning", title: "Đang dùng dữ liệu mẫu", message: apiMessage(error, "Không tải được đơn hàng từ API.") });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => { load(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
   const filtered = useMemo(() => {
     const keyword = query.trim().toLowerCase();
-    return recentOrders.filter((order) => {
-      const matchQuery = !keyword || `${order.id} ${order.customer} ${order.event}`.toLowerCase().includes(keyword);
+    return orders.filter((order) => {
+      const matchQuery = !keyword || `${order.id} ${order.customer} ${order.event} ${order.email || ""}`.toLowerCase().includes(keyword);
       const matchStatus = status === "all" || order.status === status;
       return matchQuery && matchStatus;
     });
-  }, [query, status]);
+  }, [orders, query, status]);
 
-  const revenue = filtered.filter((order) => order.status === "paid").reduce((sum, order) => sum + order.amount, 0);
+  const revenue = filtered.filter((order) => order.status === "paid").reduce((sum, order) => sum + Number(order.amount || 0), 0);
 
   return (
     <>
@@ -29,7 +65,19 @@ export default function AdminOrdersPage() {
         eyebrow="Bán hàng"
         title="Đơn hàng"
         description={`${filtered.length} đơn trong kết quả lọc · Doanh thu đã thu ${formatVnd(revenue)}.`}
+        actions={[
+          <button key="refresh" type="button" onClick={load} className="btn btn-secondary btn-sm">
+            <RefreshCw size={14} />
+            Làm mới
+          </button>,
+        ]}
       />
+
+      {offline && (
+        <p className="mb-4 rounded-md border border-warning/30 bg-warning-soft px-3 py-2.5 text-[12px] text-warning">
+          Không kết nối được API. Đang hiển thị dữ liệu mẫu.
+        </p>
+      )}
 
       <AdminCard title="Danh sách đơn hàng" bodyClassName="">
         <div className="flex flex-wrap gap-2 border-b border-line p-3">
@@ -47,17 +95,23 @@ export default function AdminOrdersPage() {
             <option value="paid">Đã thanh toán</option>
             <option value="pending">Chờ thanh toán</option>
             <option value="refunded">Đã hoàn tiền</option>
+            <option value="cancelled">Đã hủy</option>
           </select>
         </div>
 
-        {filtered.length === 0 ? (
+        {loading ? (
+          <div className="p-8 text-center text-[13px] text-muted">Đang tải đơn hàng...</div>
+        ) : filtered.length === 0 ? (
           <div className="p-4"><EmptyState icon={Search} title="Không có đơn hàng phù hợp" description="Thử đổi từ khóa hoặc trạng thái." /></div>
         ) : (
           <TableShell head={["Mã đơn", "Khách hàng", "Sự kiện", "Phương thức", "Tổng tiền", "Trạng thái", "Thời gian", ""]}>
             {filtered.map((order) => (
               <tr key={order.id} className="hover:bg-paper/60">
                 <td className="whitespace-nowrap px-4 py-3 font-mono text-[12px] font-semibold text-ink-900">{order.id}</td>
-                <td className="whitespace-nowrap px-4 py-3">{order.customer}</td>
+                <td className="whitespace-nowrap px-4 py-3">
+                  <p>{order.customer}</p>
+                  {order.email ? <p className="mt-0.5 text-[11px] text-muted">{order.email}</p> : null}
+                </td>
                 <td className="max-w-[200px] truncate px-4 py-3 text-muted">{order.event}</td>
                 <td className="whitespace-nowrap px-4 py-3 text-muted">{order.method}</td>
                 <td className="whitespace-nowrap px-4 py-3"><Currency value={order.amount} /></td>
@@ -91,6 +145,7 @@ export default function AdminOrdersPage() {
             <div>
               <dt className="text-muted">Khách hàng</dt>
               <dd className="mt-0.5 font-semibold text-ink-900">{detail.customer}</dd>
+              {detail.email ? <dd className="mt-0.5 text-[12px] text-muted">{detail.email}</dd> : null}
             </div>
             <div>
               <dt className="text-muted">Thời gian tạo</dt>
@@ -104,6 +159,12 @@ export default function AdminOrdersPage() {
               <dt className="text-muted">Trạng thái</dt>
               <dd className="mt-0.5"><StatusBadge status={detail.status} /></dd>
             </div>
+            {detail.transactionCode ? (
+              <div className="col-span-2">
+                <dt className="text-muted">Mã giao dịch</dt>
+                <dd className="mt-0.5 font-mono text-[12px] font-semibold text-ink-900">{detail.transactionCode}</dd>
+              </div>
+            ) : null}
             <div className="col-span-2 border-t border-line pt-3">
               <dt className="text-muted">Tổng tiền</dt>
               <dd className="mt-0.5 font-display text-xl font-extrabold text-ink-900">{formatVnd(detail.amount)}</dd>
