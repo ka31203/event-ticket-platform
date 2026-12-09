@@ -74,7 +74,7 @@ export const events = [
     date: "2026-11-21",
     time: "20:00",
     endTime: "22:00",
-    priceFrom: 399000,
+    priceFrom: 20000,
     priceTo: 899000,
     image: photo("1501386761578-eac5c94b800a"),
     tone: "#1e2a3a",
