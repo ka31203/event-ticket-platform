@@ -1,7 +1,7 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { ArrowLeft, Info, MapPin, ShieldCheck } from "lucide-react";
-import { getEventById } from "../data/events.js";
+import { catalogApi } from "../services/catalogApi.js";
 import { eventLocationName } from "../utils/events.js";
 import { formatLongDate, formatTime, formatVnd } from "../utils/format.js";
 import { calculateTotal, getSelection } from "../utils/pricing.js";
@@ -17,7 +17,9 @@ export default function SeatSelectionPage() {
   const { id } = useParams();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
-  const event = getEventById(id);
+  const [event, setEvent] = useState(null);
+  const [loadingEvent, setLoadingEvent] = useState(true);
+  useEffect(() => { if (!event) return; let active=true; setLoadingEvent(true); catalogApi.getEvent(id).then((e)=>{ if(active) setEvent(e); }).catch(()=>{ if(active) setEvent(null); }).finally(()=>{ if(active) setLoadingEvent(false); }); return ()=>{active=false}; }, [id]);
 
   const eventId = useBookingStore((state) => state.eventId);
   const seats = useBookingStore((state) => state.seats);

@@ -12,7 +12,7 @@ import {
   Wallet,
   X,
 } from "lucide-react";
-import { getEventById } from "../data/events.js";
+import { catalogApi } from "../services/catalogApi.js";
 import { eventLocationName } from "../utils/events.js";
 import { formatLongDate, formatTime, formatVnd } from "../utils/format.js";
 import { calculateTotal, findPromo, getSelection } from "../utils/pricing.js";

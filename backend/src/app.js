@@ -10,6 +10,7 @@ import authRoutes from "./modules/auth/auth.routes.js";
 import adminRoutes from "./modules/admin/admin.routes.js";
 import chatbotRoutes from "./modules/chatbot/chatbot.routes.js";
 import orderRoutes from "./modules/orders.js";
+import catalogRoutes from "./modules/catalog.js";
 import { errorHandler, notFound } from "./middleware/error.middleware.js";
 
 export const app = express();
@@ -36,6 +37,7 @@ app.use("/api/auth", authRoutes);
 app.use("/api/admin", adminRoutes);
 app.use("/api/chatbot", chatbotRoutes);
 app.use("/api/orders", orderRoutes);
+app.use("/api/catalog", catalogRoutes);
 const frontendDist = join(dirname(fileURLToPath(import.meta.url)), "../../frontend/dist");
 if (existsSync(frontendDist)) {
   app.use(express.static(frontendDist));
