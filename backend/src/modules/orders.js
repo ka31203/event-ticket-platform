@@ -6,6 +6,7 @@ import { AppError } from "../utils/appError.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { send } from "../utils/response.js";
 import { randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
+import nodemailer from "nodemailer";
 import { env } from "../config/env.js";
 import { createMomoPayment, momoConfigured, newPaymentRequestId, queryMomoPayment, verifyMomoIpn } from "./payments.js";
 
@@ -17,6 +18,88 @@ const createOrderSchema = z.object({
   paymentMethod: z.enum(["MOMO", "MBBANK"]).optional().default("MOMO"),
   customer: z.object({ name: z.string().trim().min(2).max(100), email: z.string().email(), phone: z.string().trim().max(20).optional().default("") }).optional(),
 });
+
+const formatVnd = (value) => new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" }).format(Number(value || 0));
+
+async function sendPaymentSuccessEmail(orderId) {
+  try {
+    const order = await prisma.order.findUnique({
+      where: { id: orderId },
+      include: {
+        user: { select: { name: true, email: true } },
+        event: { select: { title: true } },
+        items: { include: { ticketType: { select: { name: true } } } },
+        tickets: { select: { ticketCode: true } },
+        payment: { select: { method: true } },
+      },
+    });
+    if (!order || order.paymentStatus !== "PAID" || !order.user?.email) return;
+
+    const to = order.user.email;
+    const name = order.user.name || "bạn";
+    const total = formatVnd(order.totalAmount);
+    const method = order.payment?.method === "MBBANK" ? "MB Bank (SePay)" : "MoMo";
+    const ticketCodes = (order.tickets || []).map((t) => t.ticketCode).filter(Boolean);
+    const itemLines = (order.items || []).map((item) => `- ${item.ticketType?.name || "Vé"} x${item.quantity}: ${formatVnd(item.subtotal)}`).join("\n");
+    const itemHtml = (order.items || []).map((item) => `<li>${item.ticketType?.name || "Vé"} x${item.quantity} — ${formatVnd(item.subtotal)}</li>`).join("");
+
+    const subject = `[SoundPass] Thanh toán thành công - ${order.orderCode}`;
+    const text = [
+      `Xin chào ${name},`,
+      "",
+      `Thanh toán cho đơn hàng ${order.orderCode} đã thành công.`,
+      `Sự kiện: ${order.event?.title || "-"}`,
+      `Tổng tiền: ${total}`,
+      `Phương thức: ${method}`,
+      "",
+      "Chi tiết vé:",
+      itemLines || "- Vé tham dự",
+      ...(ticketCodes.length ? ["", `Mã vé: ${ticketCodes.join(", ")}`] : []),
+      "",
+      "Bạn có thể xem vé trong mục \"Vé của tôi\" trên SoundPass.",
+    ].join("\n");
+    const html = `
+      <div style="font-family:Arial,Helvetica,sans-serif;line-height:1.6;color:#17212b;max-width:640px">
+        <h2 style="margin:0 0 12px;color:#111b25">Thanh toán thành công</h2>
+        <p>Xin chào <strong>${name}</strong>,</p>
+        <p>Đơn hàng <strong>${order.orderCode}</strong> đã được thanh toán thành công.</p>
+        <p><strong>Sự kiện:</strong> ${order.event?.title || "-"}<br/>
+        <strong>Tổng tiền:</strong> ${total}<br/>
+        <strong>Phương thức:</strong> ${method}</p>
+        <p><strong>Chi tiết vé:</strong></p>
+        <ul>${itemHtml || "<li>Vé tham dự</li>"}</ul>
+        ${ticketCodes.length ? `<p><strong>Mã vé:</strong> ${ticketCodes.join(", ")}</p>` : ""}
+        <p>Bạn có thể xem vé trong mục <strong>Vé của tôi</strong> trên SoundPass.</p>
+        <p style="color:#7a838c;font-size:12px;margin-top:20px">Email tự động từ SoundPass.</p>
+      </div>`;
+
+    if (env.RESEND_API_KEY) {
+      const response = await fetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ from: env.MAIL_FROM || "Soundpass <onboarding@resend.dev>", to: [to], subject, html, text }),
+        signal: AbortSignal.timeout(10000),
+      });
+      if (!response.ok) console.error("Payment success email (Resend) failed:", response.status, await response.text().catch(() => ""));
+      return;
+    }
+
+    if (env.SMTP_USER && env.SMTP_PASS) {
+      const transport = nodemailer.createTransport({
+        host: env.SMTP_HOST || "smtp.gmail.com",
+        port: env.SMTP_PORT || 587,
+        secure: Number(env.SMTP_PORT || 587) === 465,
+        auth: { user: env.SMTP_USER, pass: env.SMTP_PASS.replace(/\s/g, "") },
+        connectionTimeout: 10000,
+        greetingTimeout: 10000,
+        socketTimeout: 15000,
+      });
+      await transport.sendMail({ from: env.MAIL_FROM || `Soundpass <${env.SMTP_USER}>`, to, subject, html, text });
+    }
+  } catch (error) {
+    console.error("Payment success email failed:", error);
+  }
+}
 
 const publicOrder = (order) => ({
   id: order.id,
@@ -70,6 +153,7 @@ async function releaseInventory(tx, order) {
 }
 
 async function issuePaidOrder(orderId, requestId, transId) {
+  let paid = false;
   await prisma.$transaction(async (tx) => {
     const current = await tx.order.findUnique({ where: { id: orderId }, include: { items: true, payment: true } });
     if (current.paymentStatus !== "PENDING" || current.payment.requestId !== requestId || current.payment.transactionCode) return;
@@ -92,7 +176,10 @@ async function issuePaidOrder(orderId, requestId, transId) {
     await tx.seatReservation.deleteMany({ where: { orderId } });
     await tx.payment.update({ where: { orderId }, data: { status: "PAID", paidAt: new Date() } });
     await tx.order.update({ where: { id: orderId }, data: { status: "PAID", paymentStatus: "PAID" } });
+    paid = true;
   });
+  if (paid) await sendPaymentSuccessEmail(orderId);
+  return paid;
 }
 
 router.post("/", authenticate, asyncHandler(async (req, res) => {
