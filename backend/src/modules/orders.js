@@ -98,8 +98,8 @@ async function issuePaidOrder(orderId, requestId, transId) {
 router.post("/", authenticate, asyncHandler(async (req, res) => {
   const input = createOrderSchema.parse(req.body);
   if (input.paymentMethod === "MOMO" && !momoConfigured()) throw new AppError("MoMo chưa được cấu hình. Vui lòng liên hệ quản trị viên.", 503);
-  if (input.paymentMethod === "MBBANK" && !(env.SEPAY_WEBHOOK_API_KEY && env.MBANK_ACCOUNT_NUMBER && env.MBANK_ACCOUNT_NAME)) {
-    throw new AppError("Thanh toán MB Bank chưa được cấu hình đầy đủ trên máy chủ.", 503);
+    if (input.paymentMethod === "MBBANK" && !env.MBANK_ACCOUNT_NUMBER) {
+    throw new AppError("Thanh toan MB Bank chua duoc cau hinh day du tren may chu (thieu so tai khoan MB).", 503);
   }
   const now = new Date();
   const event = await prisma.event.findFirst({ where: { slug: input.eventId, status: "PUBLISHED", startDate: { gt: now } }, include: { ticketTypes: { where: { status: "ACTIVE", OR: [{ saleStart: null }, { saleStart: { lte: now } }], AND: [{ OR: [{ saleEnd: null }, { saleEnd: { gte: now } }] }] } } } });
