@@ -110,7 +110,7 @@ export default function EventDetailPage() {
         await navigator.share({ title: event.name, text: `Xem ${event.name} trên Soundpass`, url: window.location.href });
       } else {
         await navigator.clipboard.writeText(window.location.href);
-        pushToast({ type: "success", title: "Đã sao chép liên kết", message: "B?n c? th? d?n v?o tin nh?n ?? m?i b?n b?." });
+        pushToast({ type: "success", title: "Đã sao chép liên kết", message: "Bạn có thể dán vào tin nhắn để mời bạn bè." });
       }
     } catch {
       // Người dùng hủy chia sẻ hoặc trình duyệt chặn clipboard — không cần báo lỗi.
@@ -187,7 +187,7 @@ export default function EventDetailPage() {
                         type={type}
                         image={type.image || event.image}
                         onSelect={() => navigate(`/events/${event.id}/select?ticket=${encodeURIComponent(type.id)}`)}
-                        ctaLabel="Ch?n v? n?y"
+                        ctaLabel="Chọn vé này"
                       />
                     ))}
                   </div>
@@ -279,7 +279,7 @@ export default function EventDetailPage() {
                   className="btn btn-primary btn-block btn-lg mt-5"
                 >
                   <Ticket size={17} />
-                  {"Ch?n v?"}
+                  {"Chọn vé"}
                 </button>
                 <p className="mt-2 text-center text-[11px] leading-4 text-muted">
                   Chỗ được giữ 10 phút sau khi bạn bấm tiếp tục.
