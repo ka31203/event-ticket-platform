@@ -43,10 +43,10 @@ export default function SeatMap({ event, selectedSeats, onToggle }) {
             <section key={zone.id} className="mb-5">
               <div className="mb-2 flex items-end justify-between gap-3">
                 <div>
-                  <h3 className="text-[13px] font-semibold text-ink-900">{zone.name}</h3>
+                  <h3 className="text-[13px] font-semibold text-ink-900">{(event.ticketTypes || []).find((t) => t.id === zone.id)?.name || zone.name}</h3>
                   <p className="text-[11px] text-muted-2">Hàng 1–{zone.rows.length}</p>
                 </div>
-                <span className="text-[12px] font-semibold text-ink-700">{formatVnd(zone.price)}</span>
+                <span className="text-[12px] font-semibold text-ink-700">{formatVnd((event.ticketTypes || []).find((t) => t.id === zone.id)?.price ?? zone.price)}</span>
               </div>
 
               <div className="space-y-1.5">
@@ -66,7 +66,7 @@ export default function SeatMap({ event, selectedSeats, onToggle }) {
                             disabled={unavailable || limitReached}
                             aria-pressed={selected}
                             aria-label={`Ghế ${seat.id}${seat.sold ? " đã bán" : seat.held ? " đang được giữ" : ""}`}
-                            title={`${seat.id}${seat.sold ? " · Đã bán" : seat.held ? " · Đang giữ" : ` · ${formatVnd(zone.price)}`}`}
+                            title={`${seat.id}${seat.sold ? " · Đã bán" : seat.held ? " · Đang giữ" : ` · ${formatVnd((event.ticketTypes || []).find((t) => t.id === zone.id)?.price ?? zone.price)}`}`}
                             className={`seat ${
                               selected ? "seat-selected" : seat.sold ? "seat-sold" : seat.held ? "seat-held" : ""
                             } ${limitReached ? "opacity-45" : ""}`}

@@ -27,8 +27,11 @@ export const getSelection = (event, seats, quantities) => {
     seats.forEach((seat) => {
       const zone = event.seating.zones.find((entry) => seat.startsWith(entry.id));
       if (!zone) return;
+      const ticketType = (event.ticketTypes || []).find((t) => t.id === zone.id);
+      const price = ticketType?.price ?? zone.price;
+      const name = ticketType?.name || zone.name;
       if (!grouped[zone.id]) {
-        grouped[zone.id] = { id: zone.id, name: zone.name, price: zone.price, quantity: 0, seats: [] };
+        grouped[zone.id] = { id: zone.id, name, price, quantity: 0, seats: [] };
       }
       grouped[zone.id].quantity += 1;
       grouped[zone.id].seats.push(seat);

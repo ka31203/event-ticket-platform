@@ -101,7 +101,7 @@ export const events = [
       zones: [
         { id: "A", name: "Khu A — Gần sân khấu", price: 899000, rows: 4, seatsPerRow: 12, soldRatio: 0.2 },
         { id: "B", name: "Khu B — Trung tâm", price: 599000, rows: 5, seatsPerRow: 14, soldRatio: 0.26 },
-        { id: "C", name: "Khu C — Hàng sau", price: 399000, rows: 4, seatsPerRow: 16, soldRatio: 0.32 },
+        { id: "C", name: "Khu C — Test 20k", price: 20000, rows: 4, seatsPerRow: 16, soldRatio: 0.32 },
       ],
     },
     ticketTypes: [
