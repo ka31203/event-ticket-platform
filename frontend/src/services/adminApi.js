@@ -19,6 +19,23 @@ export const adminApi = {
   deleteRole: (key) => api.delete(`/admin/roles/${key}`).then(unwrap).then((data) => data.deleted),
 
   listOrders: (params = {}) => api.get("/admin/orders", { params }).then(unwrap).then((data) => data.orders),
+
+  listRegions: () => api.get("/admin/regions").then(unwrap).then((data) => data.regions),
+  createRegion: (payload) => api.post("/admin/regions", payload).then(unwrap).then((data) => data.region),
+  updateRegion: (id, payload) => api.put(`/admin/regions/${id}`, payload).then(unwrap).then((data) => data.region),
+  deleteRegion: (id) => api.delete(`/admin/regions/${id}`).then(unwrap).then((data) => data.deleted),
+
+  listCategories: () => api.get("/admin/categories").then(unwrap).then((data) => data.categories),
+
+  listEvents: () => api.get("/admin/events").then(unwrap).then((data) => data.events),
+  createEvent: (payload) => api.post("/admin/events", payload).then(unwrap).then((data) => data.event),
+  updateEvent: (id, payload) => api.put(`/admin/events/${id}`, payload).then(unwrap).then((data) => data.event),
+  deleteEvent: (id) => api.delete(`/admin/events/${id}`).then(unwrap).then((data) => data.deleted),
+
+  listTicketTypes: () => api.get("/admin/ticket-types").then(unwrap).then((data) => data.ticketTypes),
+  createTicketType: (payload) => api.post("/admin/ticket-types", payload).then(unwrap).then((data) => data.ticketType),
+  updateTicketType: (id, payload) => api.put(`/admin/ticket-types/${id}`, payload).then(unwrap).then((data) => data.ticketType),
+  deleteTicketType: (id) => api.delete(`/admin/ticket-types/${id}`).then(unwrap).then((data) => data.deleted),
 };
 
 export const apiMessage = (error, fallback = "Không thể hoàn tất thao tác.") =>

@@ -1,129 +1,156 @@
-import { useMemo, useState } from "react";
-import { Link } from "react-router-dom";
-import { Search, Ticket } from "lucide-react";
-import { events, locations } from "../../data/events.js";
+import { useEffect, useMemo, useState } from "react";
+import { Edit2, Plus, RefreshCw, Search, Trash2 } from "lucide-react";
+import { adminApi, apiMessage } from "../../services/adminApi.js";
 import { formatVnd } from "../../utils/format.js";
-import { ProgressBar, AdminCard, AdminPageHeader } from "./AdminParts.jsx";
+import { useAppStore } from "../../store/appStore.js";
+import Modal from "../../components/Modal.jsx";
 import EmptyState from "../../components/EmptyState.jsx";
+import { AdminCard, AdminPageHeader, TableShell } from "./AdminParts.jsx";
 
-const statusOf = (sold, total) => {
-  const remaining = total - sold;
-  if (remaining <= 0) return { label: "Hết vé", className: "badge-danger" };
-  if (remaining / total <= 0.15) return { label: "Sắp hết", className: "badge-warning" };
-  return { label: "Còn vé", className: "badge-success" };
-};
+const empty = { eventId: "", name: "", description: "", price: "", quantity: "", sold: "0", status: "ACTIVE" };
 
 export default function AdminTicketsPage() {
+  const pushToast = useAppStore((s) => s.pushToast);
+  const [rows, setRows] = useState([]);
+  const [events, setEvents] = useState([]);
+  const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState("");
-  const [locationFilter, setLocationFilter] = useState("all");
+  const [eventFilter, setEventFilter] = useState("all");
+  const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState(null);
+  const [form, setForm] = useState(empty);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
 
-  const groups = useMemo(() => {
+  const load = async () => {
+    setLoading(true);
+    try {
+      const [tickets, evs] = await Promise.all([adminApi.listTicketTypes(), adminApi.listEvents()]);
+      setRows(tickets || []);
+      setEvents(evs || []);
+    } catch (e) { pushToast({ type: "error", title: "Không tải được vé", message: apiMessage(e) }); }
+    finally { setLoading(false); }
+  };
+  useEffect(() => { load(); }, []); // eslint-disable-line
+
+  const filtered = useMemo(() => {
     const keyword = query.trim().toLowerCase();
-    return events
-      .filter((event) => event.status !== "ended")
-      .filter((event) => !keyword || `${event.name} ${event.artist}`.toLowerCase().includes(keyword))
-      .filter((event) => locationFilter === "all" || event.locationId === locationFilter)
-      .map((event) => ({
-        event,
-        total: event.ticketTypes.reduce((sum, type) => sum + type.total, 0),
-        sold: event.ticketTypes.reduce((sum, type) => sum + type.sold, 0),
-      }));
-  }, [query, locationFilter]);
+    return rows.filter((r) => {
+      const matchQuery = !keyword || `${r.name} ${r.eventName} ${r.description || ""}`.toLowerCase().includes(keyword);
+      const matchEvent = eventFilter === "all" || r.eventId === eventFilter;
+      return matchQuery && matchEvent;
+    });
+  }, [rows, query, eventFilter]);
 
-  const totalTickets = groups.reduce((sum, group) => sum + group.total, 0);
-  const soldTickets = groups.reduce((sum, group) => sum + group.sold, 0);
-  const soldPercent = totalTickets ? Math.round((soldTickets / totalTickets) * 100) : 0;
+  const openCreate = () => { setEditing(null); setForm({ ...empty, eventId: events[0]?.id || "" }); setError(""); setOpen(true); };
+  const openEdit = (r) => { setEditing(r); setForm({ eventId: r.eventId, name: r.name || "", description: r.description || "", price: String(r.price ?? ""), quantity: String(r.total ?? ""), sold: String(r.sold ?? 0), status: r.status || "ACTIVE" }); setError(""); setOpen(true); };
+
+  const save = async () => {
+    if (!form.eventId) return setError("Chọn sự kiện.");
+    if (!form.name.trim()) return setError("Nhập tên loại vé.");
+    if (form.price === "" || Number(form.price) < 0) return setError("Giá vé không hợp lệ.");
+    if (form.quantity === "" || Number(form.quantity) < 0) return setError("Số lượng không hợp lệ.");
+    setSaving(true); setError("");
+    try {
+      const payload = { eventId: form.eventId, name: form.name.trim(), description: form.description.trim() || null, price: Number(form.price), quantity: Number(form.quantity), sold: Number(form.sold || 0), status: form.status };
+      if (editing) {
+        const updated = await adminApi.updateTicketType(editing.id, { name: payload.name, description: payload.description, price: payload.price, quantity: payload.quantity, sold: payload.sold, status: payload.status });
+        setRows((cur) => cur.map((r) => (r.id === editing.id ? updated : r)));
+        pushToast({ type: "success", title: "Đã cập nhật vé", message: updated.name });
+      } else {
+        const created = await adminApi.createTicketType(payload);
+        setRows((cur) => [created, ...cur]);
+        pushToast({ type: "success", title: "Đã tạo loại vé", message: created.name });
+      }
+      setOpen(false);
+    } catch (e) { setError(apiMessage(e)); }
+    finally { setSaving(false); }
+  };
+
+  const remove = async (row) => {
+    if (!window.confirm(`Xóa loại vé "${row.name}"?`)) return;
+    try {
+      await adminApi.deleteTicketType(row.id);
+      setRows((cur) => cur.filter((r) => r.id !== row.id));
+      pushToast({ type: "success", title: "Đã xóa loại vé", message: row.name });
+    } catch (e) { pushToast({ type: "error", title: "Không xóa được", message: apiMessage(e) }); }
+  };
+
+  const totalTickets = filtered.reduce((sum, t) => sum + Number(t.total || 0), 0);
+  const soldTickets = filtered.reduce((sum, t) => sum + Number(t.sold || 0), 0);
 
   return (
     <>
       <AdminPageHeader
         eyebrow="Kho vé"
         title="Quản lý vé"
-        description="Theo dõi số lượng vé đã bán và tình trạng từng khu vực."
+        description="Thêm/sửa/xóa loại vé lưu trực tiếp vào database."
         actions={[
-          <Link key="events" to="/admin/events" className="btn btn-secondary btn-sm">Quản lý sự kiện</Link>,
+          <button key="refresh" type="button" onClick={load} className="btn btn-secondary btn-sm"><RefreshCw size={14} />Làm mới</button>,
+          <button key="add" type="button" onClick={openCreate} className="btn btn-primary btn-sm"><Plus size={14} />Thêm loại vé</button>,
         ]}
       />
 
       <div className="grid gap-4 sm:grid-cols-3">
-        <div className="card p-4">
-          <p className="text-[12px] text-muted">Tổng vé mở bán</p>
-          <p className="mt-2 font-display text-2xl font-extrabold text-ink-900">{totalTickets.toLocaleString("vi-VN")}</p>
-        </div>
-        <div className="card p-4">
-          <p className="text-[12px] text-muted">Đã bán</p>
-          <p className="mt-2 font-display text-2xl font-extrabold text-ink-900">{soldTickets.toLocaleString("vi-VN")}</p>
-        </div>
-        <div className="card p-4">
-          <p className="text-[12px] text-muted">Tỷ lệ lấp đầy</p>
-          <p className="mt-2 font-display text-2xl font-extrabold text-ink-900">{soldPercent}%</p>
-          <div className="mt-2"><ProgressBar value={soldPercent} tone="success" /></div>
-        </div>
+        <div className="card p-4"><p className="text-[12px] text-muted">Tổng vé (đang lọc)</p><p className="mt-2 font-display text-2xl font-extrabold text-ink-900">{totalTickets.toLocaleString("vi-VN")}</p></div>
+        <div className="card p-4"><p className="text-[12px] text-muted">Đã bán</p><p className="mt-2 font-display text-2xl font-extrabold text-ink-900">{soldTickets.toLocaleString("vi-VN")}</p></div>
+        <div className="card p-4"><p className="text-[12px] text-muted">Còn lại</p><p className="mt-2 font-display text-2xl font-extrabold text-ink-900">{Math.max(0, totalTickets - soldTickets).toLocaleString("vi-VN")}</p></div>
       </div>
 
       <div className="mt-5">
-        <AdminCard title="Tồn vé theo sự kiện" bodyClassName="">
+        <AdminCard title="Danh sách loại vé" bodyClassName="">
           <div className="flex flex-wrap gap-2 border-b border-line p-3">
             <div className="relative min-w-[220px] flex-1">
               <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-2" />
-              <input
-                className="input h-9 pl-9"
-                placeholder="Tìm sự kiện..."
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-              />
+              <input className="input h-9 pl-9" placeholder="Tìm vé, sự kiện..." value={query} onChange={(e) => setQuery(e.target.value)} />
             </div>
-            <select className="select h-9 w-auto" value={locationFilter} onChange={(event) => setLocationFilter(event.target.value)} aria-label="Lọc theo khu vực">
-              <option value="all">Tất cả khu vực</option>
-              {locations.map((location) => <option key={location.id} value={location.id}>{location.name}</option>)}
+            <select className="select h-9 w-auto" value={eventFilter} onChange={(e) => setEventFilter(e.target.value)} aria-label="Lọc sự kiện">
+              <option value="all">Tất cả sự kiện</option>
+              {events.map((ev) => <option key={ev.id} value={ev.id}>{ev.name}</option>)}
             </select>
           </div>
 
-          {groups.length === 0 ? (
-            <div className="p-4"><EmptyState icon={Ticket} title="Không có sự kiện nào" description="Thử đổi điều kiện lọc." /></div>
+          {loading ? <div className="p-8 text-center text-[13px] text-muted">Đang tải...</div> : filtered.length === 0 ? (
+            <div className="p-4"><EmptyState icon={Search} title="Không có loại vé" description="Thêm loại vé cho sự kiện." /></div>
           ) : (
-            <div className="divide-y divide-line">
-              {groups.map(({ event, total, sold }) => {
-                const percent = Math.round((sold / total) * 100);
-                const location = locations.find((item) => item.id === event.locationId);
-                return (
-                  <div key={event.id} className="p-4">
-                    <div className="flex flex-wrap items-start justify-between gap-3">
-                      <div>
-                        <p className="text-[14px] font-bold text-ink-900">{event.name}</p>
-                        <p className="mt-0.5 text-[12px] text-muted">{location?.name} · {event.venue}</p>
-                      </div>
-                      <span className="text-[12px] text-muted">
-                        <strong className="text-ink-900">{sold.toLocaleString("vi-VN")}</strong> / {total.toLocaleString("vi-VN")} vé ({percent}%)
-                      </span>
-                    </div>
-
-                    <div className="mt-3"><ProgressBar value={percent} tone={percent > 85 ? "warning" : "success"} /></div>
-
-                    <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                      {event.ticketTypes.map((type) => {
-                        const status = statusOf(type.sold, type.total);
-                        return (
-                          <div key={type.id} className="rounded-lg border border-line bg-paper/50 p-3">
-                            <div className="flex items-start justify-between gap-2">
-                              <p className="text-[12px] font-semibold text-ink-900">{type.name}</p>
-                              <span className={`badge ${status.className}`}>{status.label}</span>
-                            </div>
-                            <p className="mt-1 text-[13px] font-bold text-ink-900">{formatVnd(type.price)}</p>
-                            <p className="mt-0.5 text-[11px] text-muted">
-                              Còn {Math.max(0, type.total - type.sold).toLocaleString("vi-VN")} / {type.total.toLocaleString("vi-VN")} vé
-                            </p>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
+            <TableShell head={["Sự kiện", "Loại vé", "Giá", "Đã bán / Tổng", "Trạng thái", "Thao tác"]}>
+              {filtered.map((r) => (
+                <tr key={r.id} className="hover:bg-paper/60">
+                  <td className="px-4 py-3 text-[13px] text-ink-900">{r.eventName || r.eventId}</td>
+                  <td className="px-4 py-3"><p className="font-semibold text-ink-900">{r.name}</p>{r.description ? <p className="text-[11px] text-muted">{r.description}</p> : null}</td>
+                  <td className="whitespace-nowrap px-4 py-3 font-medium text-ink-900">{formatVnd(r.price)}</td>
+                  <td className="whitespace-nowrap px-4 py-3 text-muted">{Number(r.sold || 0).toLocaleString("vi-VN")} / {Number(r.total || 0).toLocaleString("vi-VN")}</td>
+                  <td className="whitespace-nowrap px-4 py-3"><span className={`badge ${r.status === "ACTIVE" ? "badge-success" : r.status === "SOLD_OUT" ? "badge-danger" : "badge-neutral"}`}>{r.status}</span></td>
+                  <td className="px-4 py-3"><div className="flex gap-1">
+                    <button type="button" onClick={() => openEdit(r)} className="btn btn-ghost btn-sm px-2" aria-label={`Sửa ${r.name}`}><Edit2 size={14} /></button>
+                    <button type="button" onClick={() => remove(r)} className="btn btn-ghost btn-sm px-2 text-danger" aria-label={`Xóa ${r.name}`}><Trash2 size={14} /></button>
+                  </div></td>
+                </tr>
+              ))}
+            </TableShell>
           )}
         </AdminCard>
       </div>
+
+      <Modal open={open} title={editing ? "Chỉnh sửa loại vé" : "Thêm loại vé"} size="md" onClose={() => setOpen(false)}
+        footer={<><button type="button" className="btn btn-secondary btn-sm" onClick={() => setOpen(false)}>Hủy</button><button type="button" disabled={saving} className="btn btn-primary btn-sm" onClick={save}>{saving ? "Đang lưu..." : "Lưu"}</button></>}>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="field sm:col-span-2">
+            <label className="field-label" htmlFor="ticket-event">Sự kiện *</label>
+            <select id="ticket-event" className="select" value={form.eventId} onChange={(e) => setForm({ ...form, eventId: e.target.value })} disabled={!!editing}>
+              <option value="">Chọn sự kiện</option>
+              {events.map((ev) => <option key={ev.id} value={ev.id}>{ev.name}</option>)}
+            </select>
+          </div>
+          <div className="field sm:col-span-2"><label className="field-label" htmlFor="ticket-name">Tên loại vé *</label><input id="ticket-name" className="input" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></div>
+          <div className="field sm:col-span-2"><label className="field-label" htmlFor="ticket-desc">Mô tả</label><input id="ticket-desc" className="input" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} /></div>
+          <div className="field"><label className="field-label" htmlFor="ticket-price">Giá (VND) *</label><input id="ticket-price" type="number" min="0" className="input" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} /></div>
+          <div className="field"><label className="field-label" htmlFor="ticket-qty">Tổng số lượng *</label><input id="ticket-qty" type="number" min="0" className="input" value={form.quantity} onChange={(e) => setForm({ ...form, quantity: e.target.value })} /></div>
+          <div className="field"><label className="field-label" htmlFor="ticket-sold">Đã bán</label><input id="ticket-sold" type="number" min="0" className="input" value={form.sold} onChange={(e) => setForm({ ...form, sold: e.target.value })} /></div>
+          <div className="field"><label className="field-label" htmlFor="ticket-status">Trạng thái</label><select id="ticket-status" className="select" value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })}><option value="ACTIVE">ACTIVE</option><option value="INACTIVE">INACTIVE</option><option value="SOLD_OUT">SOLD_OUT</option></select></div>
+          {error && <p className="field-error sm:col-span-2">{error}</p>}
+        </div>
+      </Modal>
     </>
   );
 }

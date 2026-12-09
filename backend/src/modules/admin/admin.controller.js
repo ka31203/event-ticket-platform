@@ -53,3 +53,21 @@ export async function updateRole(req, res) {
 export async function deleteRole(req, res) {
   send(res, { deleted: await adminService.deleteRole(req.params.key) });
 }
+
+
+export async function listRegions(req, res) { send(res, { regions: await adminService.listRegions() }); }
+export async function createRegion(req, res) { send(res, { region: await adminService.createRegion(req.body) }, 201); }
+export async function updateRegion(req, res) { send(res, { region: await adminService.updateRegion(req.params.id, req.body) }); }
+export async function deleteRegion(req, res) { send(res, { deleted: await adminService.deleteRegion(req.params.id) }); }
+
+export async function listEvents(req, res) { send(res, { events: await adminService.listEventsAdmin() }); }
+export async function createEvent(req, res) { send(res, { event: await adminService.createEvent(req.body) }, 201); }
+export async function updateEvent(req, res) { send(res, { event: await adminService.updateEvent(req.params.id, req.body) }); }
+export async function deleteEvent(req, res) { send(res, { deleted: await adminService.deleteEvent(req.params.id) }); }
+
+export async function listTicketTypes(req, res) { send(res, { ticketTypes: await adminService.listTicketTypesAdmin() }); }
+export async function createTicketType(req, res) { send(res, { ticketType: await adminService.createTicketType(req.body) }, 201); }
+export async function updateTicketType(req, res) { send(res, { ticketType: await adminService.updateTicketType(req.params.id, req.body) }); }
+export async function deleteTicketType(req, res) { send(res, { deleted: await adminService.deleteTicketType(req.params.id) }); }
+
+export async function listCategories(req, res) { send(res, { categories: await adminService.listCategories() }); }
