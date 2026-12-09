@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
 import { Eye, RefreshCw, Search } from "lucide-react";
-import { recentOrders } from "../../data/admin.js";
 import { adminApi, apiMessage } from "../../services/adminApi.js";
 import { formatVnd } from "../../utils/format.js";
 import { useAppStore } from "../../store/appStore.js";
@@ -38,9 +37,9 @@ export default function AdminOrdersPage() {
       setOrders((Array.isArray(data) ? data : []).map(normalizeOrder));
       setOffline(false);
     } catch (error) {
-      setOrders(recentOrders.map(normalizeOrder));
+      setOrders([]);
       setOffline(true);
-      pushToast({ type: "warning", title: "Đang dùng dữ liệu mẫu", message: apiMessage(error, "Không tải được đơn hàng từ API.") });
+      pushToast({ type: "error", title: "Không tải được đơn hàng", message: apiMessage(error, "Không tải được đơn hàng từ hệ thống.") });
     } finally {
       setLoading(false);
     }
@@ -75,7 +74,7 @@ export default function AdminOrdersPage() {
 
       {offline && (
         <p className="mb-4 rounded-md border border-warning/30 bg-warning-soft px-3 py-2.5 text-[12px] text-warning">
-          Không kết nối được API. Đang hiển thị dữ liệu mẫu.
+          Không kết nối được API đơn hàng. Vui lòng thử làm mới.
         </p>
       )}
 

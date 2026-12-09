@@ -8,7 +8,7 @@ import {
   Trash2,
   UnlockKeyhole,
 } from "lucide-react";
-import { adminRoles, adminUsers } from "../../data/admin.js";
+import { adminRoles } from "../../data/admin.js";
 import { adminApi, apiMessage } from "../../services/adminApi.js";
 import { mapAccount, roleLabel } from "../../utils/adminResource.js";
 import { useAppStore } from "../../store/appStore.js";
@@ -78,10 +78,7 @@ export default function AdminAccountManager({
       setRoleOptions(options.map((role) => ({ value: role.key, label: role.key })));
       setOffline(false);
     } catch {
-      const fallback = resource === "customers"
-        ? adminUsers.filter((user) => user.role === "CUSTOMER")
-        : adminUsers;
-      setRows(fallback.map(mapAccount));
+      setRows([]);
       setOffline(true);
     } finally {
       setLoading(false);
