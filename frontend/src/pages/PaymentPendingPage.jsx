@@ -15,7 +15,8 @@ export default function PaymentPendingPage() {
   const token = useAuthStore((state) => state.token);
   const [booking, setBooking] = useState(null);
   const [loadError, setLoadError] = useState("");
-  const isBankTransfer = booking?.paymentMethod === "MBBANK";
+  const method = String(booking?.paymentMethod || "").toUpperCase();
+  const isBankTransfer = method === "MBBANK" || method.includes("MB") || method.includes("CHUY");
   const paymentQrImage = isBankTransfer ? buildVietQrImageUrl(booking) : "";
   useEffect(() => {
     if (!orderCode || !token) return undefined;
@@ -69,7 +70,21 @@ export default function PaymentPendingPage() {
     );
   }
 
-  const eventName = booking?.eventName || "Sự kiện";
+  if (!booking) {
+    return (
+      <div className="container-page max-w-2xl py-12">
+        <EmptyState
+          icon={Clock3}
+          title={loadError ? "Kh?ng th? t?i ??n thanh to?n" : "?ang t?i ??n thanh to?n..."}
+          description={loadError || "?ang ki?m tra tr?ng th?i ??n h?ng, vui l?ng ch? trong gi?y l?t."}
+          actionLabel="V? c?a t?i"
+          actionTo="/my-tickets"
+        />
+      </div>
+    );
+  }
+
+  const eventName = booking?.eventName || booking?.event?.title || "S? ki?n";
 
   return (
     <div className="container-page max-w-2xl py-9 sm:py-12">
