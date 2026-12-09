@@ -102,8 +102,8 @@ router.post("/", authenticate, asyncHandler(async (req, res) => {
     throw new AppError("Thanh toan MB Bank chua duoc cau hinh day du tren may chu (thieu so tai khoan MB).", 503);
   }
   const now = new Date();
-  const event = await prisma.event.findFirst({ where: { slug: input.eventId, status: "PUBLISHED", startDate: { gt: now } }, include: { ticketTypes: { where: { status: "ACTIVE", OR: [{ saleStart: null }, { saleStart: { lte: now } }], AND: [{ OR: [{ saleEnd: null }, { saleEnd: { gte: now } }] }] } } } });
-  if (!event) throw new AppError("Sự kiện không mở bán hoặc không tồn tại.", 404);
+    const event = await prisma.event.findFirst({ where: { slug: input.eventId, status: { in: ["PUBLISHED", "COMPLETED"] } }, include: { ticketTypes: { where: { status: { in: ["ACTIVE", "SOLD_OUT"] } } } } });
+  if (!event) throw new AppError("S? ki?n kh?ng t?n t?i.", 404);
 
     const requested = input.items.map((item) => {
     const ticket = event.ticketTypes.find(
@@ -131,8 +131,8 @@ router.post("/", authenticate, asyncHandler(async (req, res) => {
   const order = await prisma.$transaction(async (tx) => {
     for (const item of requested) {
       const reserved = await tx.ticketType.updateMany({
-        where: { id: item.ticket.id, status: "ACTIVE", quantity: { gte: item.ticket.sold + item.ticket.reserved + item.quantity } },
-        data: { reserved: { increment: item.quantity } },
+        where: { id: item.ticket.id, status: { in: ["ACTIVE", "SOLD_OUT"] }, quantity: { gte: item.ticket.sold + item.ticket.reserved + item.quantity } },
+        data: { reserved: { increment: item.quantity }, status: "ACTIVE" },
       });
       if (!reserved.count) throw new AppError(`Vé ${item.ticket.name} đã hết hoặc vừa được người khác đặt.`, 409);
     }

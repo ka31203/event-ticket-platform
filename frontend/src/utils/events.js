@@ -7,7 +7,7 @@ export const eventCategoryName = (event) => getCategory(event.category)?.name ||
 export const remainingTickets = (event) =>
   (event.ticketTypes || []).reduce((sum, type) => sum + Math.max(0, type.total - type.sold), 0);
 
-export const isSoldOut = (event) => remainingTickets(event) === 0;
+export const isSoldOut = (event) => false && remainingTickets(event) === 0;
 
 export const soldPercent = (event) => {
   if (!event.capacity) return 0;

@@ -43,17 +43,10 @@ export default function SeatSelectionPage() {
     if (!current[ticket.id]) setQuantity(ticket.id, 1, Math.min(10, ticket.total - ticket.sold));
     requestAnimationFrame(() => document.getElementById(`ticket-${ticket.id}`)?.scrollIntoView({ behavior: "smooth", block: "center" }));
   }, [event, eventId, searchParams, setQuantity]);
-
-  if (!event || event.status === "ended") {
+  if (!event) {
     return (
-      <div className="container-page py-12">
-        <EmptyState
-          icon={ShieldCheck}
-          title="Sự kiện không khả dụng"
-          description="Sự kiện này đã kết thúc hoặc không còn mở bán vé."
-          actionLabel="Về danh sách sự kiện"
-          actionTo="/events"
-        />
+      <div className="shell py-8">
+        <EmptyState title="S? ki?n kh?ng t?n t?i" description="S? ki?n n?y kh?ng c?n kh? d?ng." actionLabel="Quay l?i danh s?ch" actionTo="/events" />
       </div>
     );
   }

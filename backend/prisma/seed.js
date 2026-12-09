@@ -103,21 +103,22 @@ async function main() {
         title: event.name, description: event.description.join("\n\n"), imageUrl: event.image,
         location: event.venue, address: event.address, organizer: event.organizer.name,
         startDate: date, endDate, featured: event.featured, regionId: region.id, categoryId: category.id,
-        status: event.status === "on-sale" && date > new Date() ? "PUBLISHED" : "COMPLETED",
+        status: event.status === "cancelled" ? "CANCELLED" : "PUBLISHED",
       },
       create: {
         slug: event.id, title: event.name, description: event.description.join("\n\n"), imageUrl: event.image,
         location: event.venue, address: event.address, organizer: event.organizer.name,
         startDate: date, endDate, featured: event.featured, regionId: region.id, categoryId: category.id,
-        status: event.status === "on-sale" && date > new Date() ? "PUBLISHED" : "COMPLETED",
+        status: event.status === "cancelled" ? "CANCELLED" : "PUBLISHED",
       },
     });
     for (const type of event.ticketTypes) {
       const ticketTypeId = `${event.id}__${type.id}`;
+      const quantity = Math.max(type.total, (type.sold || 0) + 50);
       await prisma.ticketType.upsert({
         where: { id: ticketTypeId },
-        update: { name: type.name, description: type.note || null, price: type.price, quantity: type.total, sold: type.sold, status: type.total <= type.sold ? "SOLD_OUT" : "ACTIVE" },
-        create: { id: ticketTypeId, eventId: savedEvent.id, name: type.name, description: type.note || null, price: type.price, quantity: type.total, sold: type.sold, status: type.total <= type.sold ? "SOLD_OUT" : "ACTIVE" },
+        update: { name: type.name, description: type.note || null, price: type.price, quantity, status: "ACTIVE" },
+        create: { id: ticketTypeId, eventId: savedEvent.id, name: type.name, description: type.note || null, price: type.price, quantity, sold: type.sold, status: "ACTIVE" },
       });
     }
   }

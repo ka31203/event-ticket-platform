@@ -99,9 +99,8 @@ export default function EventDetailPage() {
   }
 
   const soldOut = remainingTickets(event) === 0;
-  const ended = event.status === "ended";
   const related = events
-    .filter((item) => item.id !== event.id && item.status !== "ended" && item.locationId === event.locationId)
+    .filter((item) => item.id !== event.id && item.locationId === event.locationId)
     .slice(0, 3);
   const fallbackRelated = related.length > 0 ? related : [];
 
@@ -139,9 +138,7 @@ export default function EventDetailPage() {
               <span className="badge badge-accent bg-white/95 text-accent-dark">{eventCategoryName(event)}</span>
               <span className="badge bg-white/15 text-white">
                 <Star size={11} fill="currentColor" /> {event.rating}
-              </span>
-              {ended && <span className="badge badge-neutral">Đã kết thúc</span>}
-              {soldOut && !ended && <span className="badge badge-danger">Hết vé</span>}
+              </span>              
             </div>
           </div>
         </div>
@@ -277,12 +274,12 @@ export default function EventDetailPage() {
 
                 <button
                   type="button"
-                  disabled={ended || soldOut}
+                  disabled={false}
                   onClick={() => navigate(`/events/${event.id}/select`)}
                   className="btn btn-primary btn-block btn-lg mt-5"
                 >
                   <Ticket size={17} />
-                  {ended ? "Sự kiện đã kết thúc" : soldOut ? "Tạm hết vé" : "Chọn vé"}
+                  {"Ch?n v?"}
                 </button>
                 <p className="mt-2 text-center text-[11px] leading-4 text-muted">
                   Chỗ được giữ 10 phút sau khi bạn bấm tiếp tục.

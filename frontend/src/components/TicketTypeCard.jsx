@@ -5,7 +5,7 @@ import QuantityStepper from "./QuantityStepper.jsx";
 export default function TicketTypeCard({ id, type, quantity = 0, onQuantityChange, onSelect, ctaLabel, image }) {
   const status = ticketStatus(type);
   const remaining = Math.max(0, type.total - type.sold);
-  const disabled = status === "sold-out";
+  const disabled = false;
 
   return (
     <div
