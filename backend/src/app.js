@@ -14,7 +14,20 @@ import { errorHandler, notFound } from "./middleware/error.middleware.js";
 
 export const app = express();
 app.disable("x-powered-by");
-app.use(helmet());
+app.use(
+  helmet({
+    contentSecurityPolicy: {
+      useDefaults: true,
+      directives: {
+        "img-src": ["'self'", "data:", "https://images.unsplash.com", "https://img.vietqr.io", "https://*.tile.openstreetmap.org"],
+        "frame-src": ["'self'", "https://www.openstreetmap.org"],
+        "media-src": ["'self'", "data:"],
+        "connect-src": ["'self'", "https://api.openstreetmap.org"],
+      },
+    },
+    crossOriginResourcePolicy: { policy: "cross-origin" },
+  }),
+);
 app.use(cors({ origin: clientOrigins }));
 app.use(express.json({ limit: "32kb" }));
 app.use(morgan("dev"));
