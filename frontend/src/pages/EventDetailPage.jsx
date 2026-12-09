@@ -184,12 +184,13 @@ export default function EventDetailPage() {
                     </div>
                   </div>
                   <div className="mt-3 grid gap-2.5 sm:grid-cols-2">
-                    {event.ticketTypes.map((type) => (
+                                        {event.ticketTypes.map((type) => (
                       <TicketTypeCard
                         key={type.id}
                         type={type}
+                        image={type.image || event.image}
                         onSelect={() => navigate(`/events/${event.id}/select?ticket=${encodeURIComponent(type.id)}`)}
-                        ctaLabel="Chọn vé này"
+                        ctaLabel="Ch?n v? n?y"
                       />
                     ))}
                   </div>

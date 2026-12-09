@@ -151,13 +151,14 @@ export default function SeatSelectionPage() {
               </>
             ) : (
               <div className="space-y-2.5">
-                {event.ticketTypes.map((type) => {
+                                {event.ticketTypes.map((type) => {
                   const remaining = Math.max(0, type.total - type.sold);
                   return (
                     <TicketTypeCard
                       key={type.id}
                       id={`ticket-${type.id}`}
                       type={type}
+                      image={type.image || event.image}
                       quantity={activeQuantities[type.id] || 0}
                       onQuantityChange={(value) => setQuantity(type.id, value, Math.min(10, remaining))}
                     />
