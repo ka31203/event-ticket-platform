@@ -278,7 +278,7 @@ router.post("/sepay/webhook", asyncHandler(async (req, res) => {
     return res.status(201).json({ success: true, matched: false });
   }
 
-  const orderCode = content.match(/SOUNDPASS\s+([A-Z0-9-]+)/)?.[1];
+  const orderCode = content.match(/SOUNDPASS\s+([A-Z0-9]+)/)?.[1];
   const order = await prisma.order.findFirst({
     where: {
       paymentStatus: "PENDING",
