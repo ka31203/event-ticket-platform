@@ -110,7 +110,7 @@ export default function EventDetailPage() {
         await navigator.share({ title: event.name, text: `Xem ${event.name} trên Soundpass`, url: window.location.href });
       } else {
         await navigator.clipboard.writeText(window.location.href);
-        pushToast({ type: "success", title: "Đã sao chép liên kết", message: "Bạn có thể dán vào tin nhắn để chia sẻ." });
+        pushToast({ type: "success", title: "Đã sao chép liên kết", message: "B?n c? th? d?n v?o tin nh?n ?? m?i b?n b?." });
       }
     } catch {
       // Người dùng hủy chia sẻ hoặc trình duyệt chặn clipboard — không cần báo lỗi.

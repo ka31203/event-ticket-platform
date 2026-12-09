@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
 import { Pencil, Plus, RefreshCw, Search, ShieldCheck, Trash2 } from "lucide-react";
-import { adminRoles } from "../../data/admin.js";
 import { adminApi, apiMessage } from "../../services/adminApi.js";
 import { mapRole } from "../../utils/adminResource.js";
 import { useAppStore } from "../../store/appStore.js";
@@ -27,9 +26,10 @@ export default function AdminRolesPage() {
       const data = await adminApi.listRoles();
       setRoles(data.map(mapRole));
       setOffline(false);
-    } catch {
-      setRoles(adminRoles.map(mapRole));
+    } catch (requestError) {
+      setRoles([]);
       setOffline(true);
+      pushToast({ type: "error", title: "Kh?ng t?i ???c vai tr?", message: apiMessage(requestError, "Kh?ng t?i ???c vai tr? t? h? th?ng.") });
     } finally {
       setLoading(false);
     }

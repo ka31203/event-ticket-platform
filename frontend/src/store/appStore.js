@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { initialBookings, initialProfile } from "../data/bookings.js";
+import { initialBookings } from "../data/bookings.js";
 import { buildQrValue, isBookingPaid, PAYMENT_PAID } from "../utils/bookings.js";
 import { useAuthStore } from "./authStore.js";
 
@@ -30,7 +30,7 @@ export const useAppStore = create((set, get) => ({
     set({ locationId });
   },
 
-  user: readLocal("sp-user", initialProfile),
+  user: localStorage.getItem("event-platform-token") ? readLocal("sp-user", null) : null,
   updateUser: (patch) =>
     set((state) => {
       const user = { ...state.user, ...patch };
@@ -39,11 +39,12 @@ export const useAppStore = create((set, get) => ({
     }),
   signOut: () => {
     writeLocal("sp-user", null);
+    writeLocal("sp-bookings", []);
     useAuthStore.getState().logout();
-    set({ user: null });
+    set({ user: null, bookings: [] });
   },
 
-  bookings: readLocal("sp-bookings", initialBookings),
+  bookings: localStorage.getItem("event-platform-token") ? readLocal("sp-bookings", []) : [],
   addBooking: (booking) =>
     set((state) => {
       const bookings = [booking, ...state.bookings];
