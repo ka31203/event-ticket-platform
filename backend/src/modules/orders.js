@@ -105,8 +105,10 @@ router.post("/", authenticate, asyncHandler(async (req, res) => {
   const event = await prisma.event.findFirst({ where: { slug: input.eventId, status: "PUBLISHED", startDate: { gt: now } }, include: { ticketTypes: { where: { status: "ACTIVE", OR: [{ saleStart: null }, { saleStart: { lte: now } }], AND: [{ OR: [{ saleEnd: null }, { saleEnd: { gte: now } }] }] } } } });
   if (!event) throw new AppError("Sự kiện không mở bán hoặc không tồn tại.", 404);
 
-  const requested = input.items.map((item) => {
-    const ticket = event.ticketTypes.find((t) => t.id === item.ticketTypeId || t.name === item.ticketTypeId);
+    const requested = input.items.map((item) => {
+    const ticket = event.ticketTypes.find(
+      (t) => t.id === item.ticketTypeId || t.name === item.ticketTypeId || t.id === `${event.slug}__${item.ticketTypeId}` || t.id.endsWith(`__${item.ticketTypeId}`),
+    );
     if (!ticket) throw new AppError("Loại vé không hợp lệ.", 400);
     if (item.seatCodes.length && item.quantity !== item.seatCodes.length) {
       throw new AppError("Ghế chọn không khớp với số vé. Vui lòng tải lại sơ đồ ghế.", 400);
