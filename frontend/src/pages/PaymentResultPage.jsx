@@ -5,6 +5,7 @@ import { api } from "../services/api.js";
 import { useAuthStore } from "../store/authStore.js";
 import { formatVnd } from "../utils/format.js";
 import Stepper from "../components/Stepper.jsx";
+import QRCodeTicket from "../components/QRCodeTicket.jsx";
 import { useAppStore } from "../store/appStore.js";
 
 export default function PaymentResultPage() {
@@ -27,7 +28,7 @@ export default function PaymentResultPage() {
         if (active) {
           setOrder(data);
           if (data.paymentStatus === "PAID") {
-            const booking = { ...data, id: data.id || data.orderCode, eventId: data.eventId || data.event?.id, total: data.total ?? data.totalAmount, seats: data.seats || [], status: "confirmed", paymentStatus: "PAID", paymentMethod: "MoMo", qrValue: data.qrValue || data.ticketCodes?.[0] || "", zoneName: data.zoneName || data.items?.map((item) => item.name).join(", ") || data.event?.title, bookedAt: data.bookedAt || new Date().toISOString(), customer: {} };
+            const booking = { ...data, id: data.id || data.orderCode, eventId: data.eventId || data.event?.id, total: data.total ?? data.totalAmount, seats: data.seats || [], status: "confirmed", paymentStatus: "PAID", paymentMethod: data.paymentMethod || "MoMo", qrValue: data.qrValue || data.ticketCodes?.[0] || "", zoneName: data.zoneName || data.items?.map((item) => item.name).join(", ") || data.event?.title, bookedAt: data.bookedAt || new Date().toISOString(), customer: {} };
             const current = useAppStore.getState().bookings;
             if (!current.some((item) => item.id === booking.id)) useAppStore.getState().addBooking(booking);
           }
@@ -48,6 +49,7 @@ export default function PaymentResultPage() {
 
   const paid = order.paymentStatus === "PAID";
   const failed = order.paymentStatus === "FAILED";
+  const ticketCodes = (Array.isArray(order.ticketCodes) ? order.ticketCodes : [order.qrValue]).filter(Boolean);
   const paymentMethod = order.paymentMethod === "MBBANK" || order.paymentMethod === "MB Bank" ? "MB Bank" : "MoMo";
   const receiptMessage = order.receiptEmailStatus === "SENT"
     ? `Biên nhận và mã vé đã được gửi tới ${order.customerEmail || "email nhận đơn"}.`
@@ -89,6 +91,24 @@ export default function PaymentResultPage() {
               ? "Giao dịch bị từ chối hoặc đã hết hạn. Chỗ giữ vé đã được giải phóng."
               : `Trang tự cập nhật khi máy chủ xác nhận giao dịch từ ${paymentMethod}.`}
         </p>
+        {paid && ticketCodes.length > 0 && (
+          <section id="paid-ticket-qr" className="mt-6 rounded-xl border border-line bg-white p-4 text-left sm:p-5">
+            <div className="mb-4 text-center">
+              <h2 className="text-base font-bold text-ink-900">QR vé của đơn này</h2>
+              <p className="mt-1 text-[12px] text-muted">Mỗi mã QR tương ứng với một vé trong đơn.</p>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              {ticketCodes.map((code, index) => (
+                <div key={code} className="flex flex-col items-center rounded-lg border border-line bg-paper/50 p-3">
+                  <p className="mb-2 text-[12px] font-semibold text-ink-900">Vé {index + 1}/{ticketCodes.length}</p>
+                  <QRCodeTicket value={code} size={190} />
+                  <code className="mt-2 max-w-full break-all text-center text-[10px] text-muted">{code}</code>
+                </div>
+              ))}
+            </div>
+            <p className="mt-3 text-center text-[11px] text-muted">Giữ kín mã QR và xuất trình khi vào cổng.</p>
+          </section>
+        )}
         {paid && order.receiptEmailStatus === "FAILED" && (
           <div className="mt-4">
             <button type="button" onClick={resendReceipt} disabled={resendingReceipt} className="btn btn-secondary btn-sm">
@@ -104,7 +124,7 @@ export default function PaymentResultPage() {
         </div>
         <div className="mt-6 flex flex-wrap justify-center gap-2">
           {paid && <Link to="/my-tickets" className="btn btn-primary">Xem vé của tôi</Link>}
-          {paid && <Link to="/my-tickets" className="btn btn-primary">Mở QR vé</Link>}
+          {paid && ticketCodes.length > 0 && <a href="#paid-ticket-qr" className="btn btn-primary">Mở QR vé</a>}
           {!paid && !failed && <Link to={`/payment/pending?order=${encodeURIComponent(order.orderCode)}`} className="btn btn-primary">Theo dõi trạng thái</Link>}
           <Link to="/events" className="btn btn-secondary">Danh sách sự kiện</Link>
         </div>
