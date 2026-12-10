@@ -19,7 +19,24 @@ export default function SeatSelectionPage() {
   const navigate = useNavigate();
   const [event, setEvent] = useState(null);
   const [loadingEvent, setLoadingEvent] = useState(true);
-  useEffect(() => { if (!event) return; let active=true; setLoadingEvent(true); catalogApi.getEvent(id).then((e)=>{ if(active) setEvent(e); }).catch(()=>{ if(active) setEvent(null); }).finally(()=>{ if(active) setLoadingEvent(false); }); return ()=>{active=false}; }, [id]);
+  useEffect(() => {
+    let active = true;
+    setLoadingEvent(true);
+    catalogApi
+      .getEvent(id)
+      .then((e) => {
+        if (active) setEvent(e || null);
+      })
+      .catch(() => {
+        if (active) setEvent(null);
+      })
+      .finally(() => {
+        if (active) setLoadingEvent(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [id]);
 
   const eventId = useBookingStore((state) => state.eventId);
   const seats = useBookingStore((state) => state.seats);
@@ -45,6 +62,10 @@ export default function SeatSelectionPage() {
     if (!current[ticket.id]) setQuantity(ticket.id, 1, Math.min(10, ticket.total - ticket.sold));
     requestAnimationFrame(() => document.getElementById(`ticket-${ticket.id}`)?.scrollIntoView({ behavior: "smooth", block: "center" }));
   }, [event, eventId, searchParams, setQuantity]);
+  if (loadingEvent) {
+    return <div className="container-page py-12 text-[13px] text-muted">Đang tải sự kiện...</div>;
+  }
+
   if (!event) {
     return (
       <div className="shell py-8">
