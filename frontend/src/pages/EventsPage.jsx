@@ -101,12 +101,21 @@ export default function EventsPage() {
         matchesPriceRange(event, filters.priceRange),
     );
 
-    return sortEvents(list, sort);
+    const matchingEvents = sortEvents(list, sort);
+    const upcomingEvents = events.filter(isUpcomingEvent);
+    const sameLocationEvents = filters.locationId === "all"
+      ? []
+      : upcomingEvents.filter((event) => event.locationId === filters.locationId);
+    const fallbackEvents = sameLocationEvents.length > 0 ? sameLocationEvents : upcomingEvents;
+    return {
+      events: matchingEvents.length > 0 ? matchingEvents : sortEvents(fallbackEvents, sort),
+      showingFallback: matchingEvents.length === 0 && fallbackEvents.length > 0,
+    };
   }, [query, filters, sort]);
 
-  const totalPages = Math.max(1, Math.ceil(result.length / PAGE_SIZE));
+  const totalPages = Math.max(1, Math.ceil(result.events.length / PAGE_SIZE));
   const currentPage = Math.min(page, totalPages);
-  const pageItems = result.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+  const pageItems = result.events.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
 
   useEffect(() => {
     setPage(1);
@@ -196,8 +205,10 @@ export default function EventsPage() {
             <p className="text-[13px] text-muted" aria-live="polite">
               {loading ? "Đang tìm sự kiện..." : (
                 <>
-                  <strong className="text-ink-900">{result.length}</strong> sự kiện
-                  {query && <> cho “{query}”</>}
+                  <strong className="text-ink-900">{result.events.length}</strong> sự kiện
+                  {result.showingFallback
+                    ? <span className="ml-2 text-muted">Đang gợi ý các sự kiện sắp diễn ra vì bộ lọc chưa có kết quả.</span>
+                    : query && <> cho “{query}”</>}
                 </>
               )}
             </p>
@@ -226,7 +237,7 @@ export default function EventsPage() {
               actionLabel="Thử lại"
               onAction={() => setReloadKey((key) => key + 1)}
             />
-          ) : loading || result.length > 0 ? (
+          ) : loading || result.events.length > 0 ? (
             <EventGrid events={pageItems} loading={loading} />
           ) : null}
 
