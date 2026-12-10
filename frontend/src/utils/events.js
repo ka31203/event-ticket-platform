@@ -4,9 +4,15 @@ export const setEventMeta = ({ locations = [], categories = [] } = {}) => { _loc
 const getLocation = (id) => _locations.find((l) => l.id === id);
 const getCategory = (id) => _categories.find((c) => c.id === id);
 
-export const eventLocationName = (event) => getLocation(event.locationId)?.name || "Đang cập nhật";
+export const eventLocationName = (event) => event.locationName || getLocation(event.locationId)?.name || "Đang cập nhật";
 
-export const eventCategoryName = (event) => getCategory(event.category)?.name || "Khác";
+export const eventCategoryName = (event) => event.categoryName || getCategory(event.category)?.name || "Khác";
+
+export const isUpcomingEvent = (event, now = new Date()) => {
+  if (["ended", "cancelled"].includes(event.status)) return false;
+  const start = new Date(`${event.date}T${event.time || "00:00"}:00`);
+  return !Number.isNaN(start.getTime()) && start >= now;
+};
 
 export const remainingTickets = (event) =>
   (event.ticketTypes || []).reduce((sum, type) => sum + Math.max(0, type.total - type.sold), 0);

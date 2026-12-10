@@ -9,6 +9,7 @@ import LocationSelector from "../components/LocationSelector.jsx";
 import SectionHeader from "../components/SectionHeader.jsx";
 import { CompactEventCard } from "../components/EventCard.jsx";
 import EventGrid from "../components/EventGrid.jsx";
+import { isUpcomingEvent } from "../utils/events.js";
 
 const quickSearches = ["Soundwave", "Indie", "Acoustic", "EDM"];
 
@@ -32,7 +33,7 @@ export default function HomePage() {
   }, []);
 
   const currentLocation = locations.find((location) => location.id === locationId) || locations[0] || { name: "Việt Nam", shortName: "khu vực" };
-  const upcoming = events.filter((event) => event.status !== "ended").sort((a, b) => new Date(a.date) - new Date(b.date));
+  const upcoming = events.filter(isUpcomingEvent).sort((a, b) => new Date(`${a.date}T${a.time || "00:00"}:00`) - new Date(`${b.date}T${b.time || "00:00"}:00`));
   const nearYou = upcoming.filter((event) => event.locationId === locationId).slice(0, 6);
   const fallbackNear = nearYou.length > 0 ? nearYou : upcoming.slice(0, 6);
   const featured = upcoming.filter((event) => event.featured).slice(0, 3);

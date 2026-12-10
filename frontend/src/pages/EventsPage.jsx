@@ -1,9 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { CalendarDays, ChevronDown, SlidersHorizontal, X } from "lucide-react";
-import { categories, events } from "../data/events.js";
+import { catalogApi } from "../services/catalogApi.js";
 import { useAppStore } from "../store/appStore.js";
-import { useMockLoad } from "../hooks/useMockLoad.js";
 import {
   SORT_OPTIONS,
   isWithinDateRange,
@@ -16,6 +15,7 @@ import SearchBar from "../components/SearchBar.jsx";
 import CategoryChip from "../components/CategoryChip.jsx";
 import Pagination from "../components/Pagination.jsx";
 import EmptyState from "../components/EmptyState.jsx";
+import { isUpcomingEvent } from "../utils/events.js";
 
 const PAGE_SIZE = 6;
 
@@ -29,6 +29,11 @@ const defaultFilters = {
 export default function EventsPage() {
   const [params, setParams] = useSearchParams();
   const storeLocation = useAppStore((state) => state.locationId);
+  const [events, setEvents] = useState([]);
+  const [categories, setCategories] = useState([{ id: "all", name: "Tất cả" }]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
 
   const [query, setQuery] = useState(params.get("q") || "");
   const [filters, setFilters] = useState(() => ({
@@ -39,6 +44,21 @@ export default function EventsPage() {
   const [sort, setSort] = useState("soonest");
   const [page, setPage] = useState(1);
   const [showMobileFilters, setShowMobileFilters] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setLoadError(false);
+    Promise.all([catalogApi.listEvents(), catalogApi.listCategories()])
+      .then(([eventList, categoryList]) => {
+        if (!active) return;
+        setEvents(eventList);
+        setCategories(categoryList);
+      })
+      .catch(() => { if (active) setLoadError(true); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [reloadKey]);
 
   // Khi đổi khu vực ở thanh điều hướng, cập nhật bộ lọc nếu chưa chọn từ URL.
   useEffect(() => {
@@ -59,7 +79,7 @@ export default function EventsPage() {
 
   const result = useMemo(() => {
     const keyword = query.trim().toLowerCase();
-    let list = events.filter((event) => event.status !== "ended");
+    let list = events.filter(isUpcomingEvent);
 
     if (keyword) {
       list = list.filter((event) =>
@@ -87,8 +107,6 @@ export default function EventsPage() {
   const totalPages = Math.max(1, Math.ceil(result.length / PAGE_SIZE));
   const currentPage = Math.min(page, totalPages);
   const pageItems = result.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
-
-  const loading = useMockLoad(380, [query, JSON.stringify(filters), sort, currentPage]);
 
   useEffect(() => {
     setPage(1);
@@ -200,7 +218,15 @@ export default function EventsPage() {
             </label>
           </div>
 
-          {!loading && result.length === 0 ? (
+          {loadError ? (
+            <EmptyState
+              icon={CalendarDays}
+              title="Không tải được danh sách sự kiện"
+              description="Kiểm tra kết nối rồi thử tải lại catalog."
+              actionLabel="Thử lại"
+              onAction={() => setReloadKey((key) => key + 1)}
+            />
+          ) : !loading && result.length === 0 ? (
             <EmptyState
               icon={CalendarDays}
               title="Không tìm thấy sự kiện phù hợp"
@@ -221,9 +247,7 @@ export default function EventsPage() {
       </div>
 
       <p className="mt-10 border-t border-line pt-4 text-[11px] text-muted-2">
-        Dữ liệu sự kiện trong bản demo được lưu cục bộ. Khi có API, chỉ cần thay mảng
-        <code className="mx-1 rounded bg-paper-2 px-1 py-0.5">events</code>
-        bằng dữ liệu trả về.
+        Giá vé và lịch diễn được cập nhật trực tiếp từ danh mục SoundPass.
       </p>
     </div>
   );

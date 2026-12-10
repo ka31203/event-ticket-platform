@@ -2,10 +2,10 @@ import { parseEventDate } from "./format.js";
 
 export const PRICE_RANGES = [
   { id: "all", label: "Tất cả mức giá" },
-  { id: "under-300", label: "Dưới 300.000 ₫", min: 0, max: 300000 },
-  { id: "300-500", label: "300.000 – 500.000 ₫", min: 300000, max: 500000 },
-  { id: "500-1000", label: "500.000 – 1.000.000 ₫", min: 500000, max: 1000000 },
-  { id: "over-1000", label: "Trên 1.000.000 ₫", min: 1000000, max: Infinity },
+  { id: "under-5k", label: "Dưới 5.000 ₫", min: 0, max: 5000 },
+  { id: "5k-8k", label: "5.000 – 8.000 ₫", min: 5000, max: 8000 },
+  { id: "8k-12k", label: "8.000 – 12.000 ₫", min: 8000, max: 12001 },
+  { id: "over-12k", label: "Trên 12.000 ₫", min: 12001, max: Infinity },
 ];
 
 export const DATE_RANGES = [
