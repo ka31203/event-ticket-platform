@@ -16,10 +16,17 @@ const createOrderSchema = z.object({
   items: z.array(z.object({ ticketTypeId: z.string().min(1), quantity: z.number().int().min(1).max(8), seatCodes: z.array(z.string().min(1).max(12)).max(8).default([]) })).min(1).max(12),
   promoCode: z.enum(["", "SOUNDPASS10", "SINHVIEN"]).optional().default(""),
   paymentMethod: z.enum(["MOMO", "MBBANK"]).optional().default("MOMO"),
-  customer: z.object({ name: z.string().trim().min(2).max(100), email: z.string().email(), phone: z.string().trim().max(20).optional().default("") }).optional(),
+  customer: z.object({ name: z.string().trim().min(2).max(100), email: z.string().trim().email().transform((value) => value.toLowerCase()), phone: z.string().trim().max(20).optional().default("") }).optional(),
 });
 
 const formatVnd = (value) => new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" }).format(Number(value || 0));
+const escapeHtml = (value) => String(value ?? "").replace(/[&<>\"']/g, (character) => ({
+  "&": "&amp;",
+  "<": "&lt;",
+  ">": "&gt;",
+  "\"": "&quot;",
+  "'": "&#39;",
+})[character]);
 
 async function sendPaymentSuccessEmail(orderId) {
   try {
@@ -33,15 +40,25 @@ async function sendPaymentSuccessEmail(orderId) {
         payment: { select: { method: true } },
       },
     });
-    if (!order || order.paymentStatus !== "PAID" || !order.user?.email) return;
+    if (!order || order.paymentStatus !== "PAID") return false;
 
-    const to = order.user.email;
-    const name = order.user.name || "bạn";
+    const to = order.customerEmail || order.user?.email;
+    if (!to) {
+      await prisma.order.update({ where: { id: orderId }, data: { receiptEmailStatus: "FAILED" } });
+      return false;
+    }
+    await prisma.order.update({ where: { id: orderId }, data: { receiptEmailStatus: "PENDING" } });
+    const name = order.customerName || order.user?.name || "bạn";
     const total = formatVnd(order.totalAmount);
     const method = order.payment?.method === "MBBANK" ? "MB Bank (SePay)" : "MoMo";
     const ticketCodes = (order.tickets || []).map((t) => t.ticketCode).filter(Boolean);
     const itemLines = (order.items || []).map((item) => `- ${item.ticketType?.name || "Vé"} x${item.quantity}: ${formatVnd(item.subtotal)}`).join("\n");
-    const itemHtml = (order.items || []).map((item) => `<li>${item.ticketType?.name || "Vé"} x${item.quantity} — ${formatVnd(item.subtotal)}</li>`).join("");
+    const itemHtml = (order.items || []).map((item) => `<li>${escapeHtml(item.ticketType?.name || "Vé")} x${item.quantity} — ${formatVnd(item.subtotal)}</li>`).join("");
+    const safeName = escapeHtml(name);
+    const safeEventName = escapeHtml(order.event?.title || "-");
+    const safeOrderCode = escapeHtml(order.orderCode);
+    const safeTicketCodes = ticketCodes.map(escapeHtml);
+    const safeTo = escapeHtml(to);
 
     const subject = `[SoundPass] Thanh toán thành công - ${order.orderCode}`;
     const text = [
@@ -61,27 +78,33 @@ async function sendPaymentSuccessEmail(orderId) {
     const html = `
       <div style="font-family:Arial,Helvetica,sans-serif;line-height:1.6;color:#17212b;max-width:640px">
         <h2 style="margin:0 0 12px;color:#111b25">Thanh toán thành công</h2>
-        <p>Xin chào <strong>${name}</strong>,</p>
-        <p>Đơn hàng <strong>${order.orderCode}</strong> đã được thanh toán thành công.</p>
-        <p><strong>Sự kiện:</strong> ${order.event?.title || "-"}<br/>
+        <p>Xin chào <strong>${safeName}</strong>,</p>
+        <p>Đơn hàng <strong>${safeOrderCode}</strong> đã được thanh toán thành công.</p>
+        <p><strong>Sự kiện:</strong> ${safeEventName}<br/>
         <strong>Tổng tiền:</strong> ${total}<br/>
         <strong>Phương thức:</strong> ${method}</p>
+        <p><strong>Email nhận đơn:</strong> ${safeTo}</p>
         <p><strong>Chi tiết vé:</strong></p>
         <ul>${itemHtml || "<li>Vé tham dự</li>"}</ul>
-        ${ticketCodes.length ? `<p><strong>Mã vé:</strong> ${ticketCodes.join(", ")}</p>` : ""}
-        <p>Bạn có thể xem vé trong mục <strong>Vé của tôi</strong> trên SoundPass.</p>
-        <p style="color:#7a838c;font-size:12px;margin-top:20px">Email tự động từ SoundPass.</p>
+        ${safeTicketCodes.length ? `<p><strong>Mã vé:</strong> ${safeTicketCodes.join(", ")}</p>` : ""}
+        <p>Hãy lưu mã đơn để tra cứu và liên hệ hỗ trợ. Bạn cũng có thể xem vé trong mục <strong>Vé của tôi</strong> trên SoundPass.</p>
+        <p style="color:#7a838c;font-size:12px;margin-top:20px">Email tự động từ SoundPass.${env.SUPPORT_EMAIL ? ` Cần hỗ trợ? Trả lời email này hoặc liên hệ ${escapeHtml(env.SUPPORT_EMAIL)}.` : ""}</p>
       </div>`;
 
     if (env.RESEND_API_KEY) {
       const response = await fetch("https://api.resend.com/emails", {
         method: "POST",
         headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ from: env.MAIL_FROM || "Soundpass <onboarding@resend.dev>", to: [to], subject, html, text }),
+        body: JSON.stringify({ from: env.MAIL_FROM || "Soundpass <onboarding@resend.dev>", to: [to], reply_to: env.SUPPORT_EMAIL || undefined, subject, html, text }),
         signal: AbortSignal.timeout(10000),
       });
-      if (!response.ok) console.error("Payment success email (Resend) failed:", response.status, await response.text().catch(() => ""));
-      return;
+      if (!response.ok) {
+        console.error("Payment success email (Resend) failed:", response.status, await response.text().catch(() => ""));
+        await prisma.order.update({ where: { id: orderId }, data: { receiptEmailStatus: "FAILED" } });
+        return false;
+      }
+      await prisma.order.update({ where: { id: orderId }, data: { receiptEmailSentAt: new Date(), receiptEmailStatus: "SENT" } });
+      return true;
     }
 
     if (env.SMTP_USER && env.SMTP_PASS) {
@@ -94,20 +117,29 @@ async function sendPaymentSuccessEmail(orderId) {
         greetingTimeout: 10000,
         socketTimeout: 15000,
       });
-      await transport.sendMail({ from: env.MAIL_FROM || `Soundpass <${env.SMTP_USER}>`, to, subject, html, text });
+      await transport.sendMail({ from: env.MAIL_FROM || `Soundpass <${env.SMTP_USER}>`, to, replyTo: env.SUPPORT_EMAIL || undefined, subject, html, text });
+      await prisma.order.update({ where: { id: orderId }, data: { receiptEmailSentAt: new Date(), receiptEmailStatus: "SENT" } });
+      return true;
     }
+    console.warn("Payment success email not sent: no email provider is configured.");
+    await prisma.order.update({ where: { id: orderId }, data: { receiptEmailStatus: "FAILED" } });
+    return false;
   } catch (error) {
     console.error("Payment success email failed:", error);
+    await prisma.order.update({ where: { id: orderId }, data: { receiptEmailStatus: "FAILED" } }).catch(() => {});
+    return false;
   }
 }
 
-const publicOrder = (order) => ({
+const publicOrder = (order, fallbackEmail) => ({
   id: order.id,
   orderCode: order.orderCode,
   status: order.status,
   paymentStatus: order.paymentStatus,
   totalAmount: Number(order.totalAmount),
   paymentMethod: order.payment?.method || "MOMO",
+  customerEmail: order.customerEmail || fallbackEmail || null,
+  receiptEmailStatus: order.receiptEmailStatus || null,
   paymentDetail: order.payment?.method === "MBBANK" ? {
     bank: "MB Bank",
     bin: "970422",
@@ -120,7 +152,7 @@ const publicOrder = (order) => ({
   items: order.items.map((item) => ({ name: item.ticketType.name, quantity: item.quantity, price: Number(item.price), seatCodes: item.seatCodes })),
 });
 
-function issuedBooking(order) {
+function issuedBooking(order, fallbackEmail) {
   const ticketCodes = order.tickets.map((ticket) => ticket.qrCode || ticket.ticketCode);
   return {
     id: order.orderCode,
@@ -138,6 +170,8 @@ function issuedBooking(order) {
     discount: 0,
     total: Number(order.totalAmount),
     paymentMethod: order.payment?.method === "MBBANK" ? "MB Bank" : "MoMo",
+    customerEmail: order.customerEmail || fallbackEmail || null,
+    receiptEmailStatus: order.receiptEmailStatus || null,
     qrValue: ticketCodes[0] || "",
     ticketCodes,
     customer: {},
@@ -225,7 +259,10 @@ router.post("/", authenticate, asyncHandler(async (req, res) => {
     }
     const created = await tx.order.create({
       data: {
-        orderCode, userId: req.user.id, eventId: event.id, totalAmount: amount, expiresAt,
+        orderCode, userId: req.user.id, eventId: event.id,
+        customerName: input.customer?.name || req.user.name,
+        customerEmail: input.customer?.email || req.user.email,
+        totalAmount: amount, expiresAt,
         items: { create: requested.map((item) => ({ ticketTypeId: item.ticket.id, quantity: item.quantity, price: item.ticket.price, subtotal: Number(item.ticket.price) * item.quantity, seatCodes: item.seatCodes })) },
         payment: { create: { amount, method: input.paymentMethod, requestId, status: "PENDING" } },
       },
@@ -244,12 +281,12 @@ router.post("/", authenticate, asyncHandler(async (req, res) => {
 
   if (input.paymentMethod === "MBBANK") {
     const orderWithDetails = await prisma.order.findUnique({ where: { id: order.id }, include: { event: true, items: { include: { ticketType: true } }, payment: true } });
-    return send(res, { order: publicOrder(orderWithDetails) }, 201);
+    return send(res, { order: publicOrder(orderWithDetails, input.customer?.email || req.user.email) }, 201);
   }
 
   try {
     const momo = await createMomoPayment({ orderCode, amount, requestId, description: `Thanh toan ve ${orderCode}` });
-    send(res, { order: publicOrder(order), payUrl: momo.payUrl }, 201);
+    send(res, { order: publicOrder(order, input.customer?.email || req.user.email), payUrl: momo.payUrl }, 201);
   } catch (error) {
     await prisma.$transaction(async (tx) => {
       await releaseInventory(tx, order);
@@ -274,18 +311,18 @@ router.get("/:orderCode", authenticate, asyncHandler(async (req, res) => {
           await tx.order.update({ where: { id: current.id }, data: { status: "FAILED", paymentStatus: "FAILED" } });
           return tx.order.findUnique({ where: { id: current.id }, include: { event: true, items: { include: { ticketType: true } }, payment: true } });
         });
-        return send(res, publicOrder(changed));
+        return send(res, publicOrder(changed, req.user.email));
       }
-      return send(res, publicOrder(order));
+      return send(res, publicOrder(order, req.user.email));
     }
     const status = await queryMomoPayment({ orderCode: order.orderCode, requestId: order.payment.requestId });
     if (status?.resultCode === 0 && Number(status.amount) === Number(order.totalAmount) && String(status.orderId) === order.orderCode && status.transId && (!order.expiresAt || order.expiresAt > new Date())) {
       await issuePaidOrder(order.id, order.payment.requestId, String(status.transId));
       order = await prisma.order.findFirst({ where: { id: order.id, userId: req.user.id }, include: { event: true, items: { include: { ticketType: true } }, tickets: true, payment: true } });
-      return send(res, issuedBooking(order));
+      return send(res, issuedBooking(order, req.user.email));
     }
     if (order.expiresAt && order.expiresAt > new Date()) {
-      return send(res, publicOrder(order));
+      return send(res, publicOrder(order, req.user.email));
     }
     const changed = await prisma.$transaction(async (tx) => {
       const current = await tx.order.findUnique({ where: { id: order.id }, include: { items: true, event: true, tickets: true, payment: true } });
@@ -296,9 +333,9 @@ router.get("/:orderCode", authenticate, asyncHandler(async (req, res) => {
       await tx.order.update({ where: { id: current.id }, data: { status: "FAILED", paymentStatus: "FAILED" } });
       return tx.order.findUnique({ where: { id: current.id }, include: { event: true, items: { include: { ticketType: true } }, tickets: true } });
     });
-    return send(res, changed.paymentStatus === "PAID" ? issuedBooking(changed) : publicOrder(changed));
+    return send(res, changed.paymentStatus === "PAID" ? issuedBooking(changed, req.user.email) : publicOrder(changed, req.user.email));
   }
-  send(res, order.paymentStatus === "PAID" ? issuedBooking(order) : publicOrder(order));
+  send(res, order.paymentStatus === "PAID" ? issuedBooking(order, req.user.email) : publicOrder(order, req.user.email));
 }));
 
 router.post("/momo/ipn", asyncHandler(async (req, res) => {

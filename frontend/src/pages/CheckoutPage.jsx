@@ -227,7 +227,9 @@ export default function CheckoutPage() {
           <section className="card p-4 sm:p-5">
             <div className="mb-4">
               <h2 className="text-base font-bold text-ink-900">Thông tin người đặt</h2>
-              <p className="mt-1 text-[12px] text-muted">Vé điện tử sẽ được gửi đến email này.</p>
+              <p className="mt-1 text-[12px] text-muted">
+                Sau khi thanh toán được xác nhận, biên nhận, mã đơn và mã vé sẽ được gửi tới email này. Hãy lưu mã đơn để tiện tra cứu khi cần hỗ trợ.
+              </p>
             </div>
 
             <div className="grid gap-4 sm:grid-cols-2">

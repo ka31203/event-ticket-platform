@@ -27,3 +27,13 @@ services:
         sync: false
       - key: MBANK_ACCOUNT_NAME
         sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASS
+        sync: false
+      - key: MAIL_FROM
+        sync: false
+      - key: SUPPORT_EMAIL
+        sync: false

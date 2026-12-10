@@ -172,6 +172,10 @@ model Order {
   orderCode     String        @unique
   userId        String
   eventId       String
+  customerName  String?
+  customerEmail String?
+  receiptEmailSentAt DateTime?
+  receiptEmailStatus String?
   totalAmount   Decimal       @db.Decimal(12, 2)
   status        OrderStatus   @default(PENDING)
   paymentStatus PaymentStatus @default(PENDING)

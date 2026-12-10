@@ -122,6 +122,8 @@ export async function listOrders({ query = "", status = "all" } = {}) {
   if (keyword) {
     where.OR = [
       { orderCode: { contains: keyword, mode: "insensitive" } },
+      { customerName: { contains: keyword, mode: "insensitive" } },
+      { customerEmail: { contains: keyword, mode: "insensitive" } },
       { user: { name: { contains: keyword, mode: "insensitive" } } },
       { user: { email: { contains: keyword, mode: "insensitive" } } },
       { event: { title: { contains: keyword, mode: "insensitive" } } },
@@ -151,13 +153,14 @@ export async function listOrders({ query = "", status = "all" } = {}) {
           : "cancelled";
     return {
       id: order.orderCode,
-      customer: order.user?.name || order.user?.email || "—",
-      email: order.user?.email || "",
+      customer: order.customerName || order.user?.name || order.user?.email || "—",
+      email: order.customerEmail || order.user?.email || "",
       event: order.event?.title || "—",
       amount: Number(order.totalAmount),
       status: normalizedStatus,
       method: order.payment?.method || "—",
       transactionCode: order.payment?.transactionCode || "",
+      receiptEmailStatus: order.receiptEmailStatus || null,
       createdAt: order.createdAt,
     };
   });

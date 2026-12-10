@@ -46,6 +46,14 @@ export default function PaymentResultPage() {
 
   const paid = order.paymentStatus === "PAID";
   const failed = order.paymentStatus === "FAILED";
+  const paymentMethod = order.paymentMethod === "MBBANK" || order.paymentMethod === "MB Bank" ? "MB Bank" : "MoMo";
+  const receiptMessage = order.receiptEmailStatus === "SENT"
+    ? `Biên nhận và mã vé đã được gửi tới ${order.customerEmail || "email nhận đơn"}.`
+    : order.receiptEmailStatus === "PENDING"
+      ? `Đang gửi biên nhận tới ${order.customerEmail || "email nhận đơn"}.`
+      : order.receiptEmailStatus === "FAILED"
+        ? `Chưa gửi được email tới ${order.customerEmail || "email nhận đơn"}. Hãy lưu mã đơn bên dưới để bộ phận hỗ trợ tra cứu.`
+        : `Lưu mã đơn bên dưới để tra cứu; kiểm tra hộp thư rác nếu bạn chưa nhận được biên nhận.`;
   return (
     <div className="container-page max-w-2xl py-9 sm:py-12">
       <div className="mb-7 flex justify-center"><Stepper current={paid ? 2 : 1} /></div>
@@ -54,7 +62,13 @@ export default function PaymentResultPage() {
           {paid ? <CheckCircle2 size={28} /> : failed ? <XCircle size={28} /> : <Clock3 size={28} />}
         </span>
         <h1 className="mt-4 font-display text-2xl font-extrabold text-ink-900">{paid ? "Thanh toán thành công" : failed ? "Thanh toán chưa hoàn tất" : "Đang chờ xác nhận thanh toán"}</h1>
-        <p className="mt-2 text-[13px] leading-6 text-muted">{paid ? "MoMo đã xác nhận giao dịch. Vé điện tử hiện có trong tài khoản của bạn." : failed ? "Giao dịch bị từ chối hoặc đã hết hạn. Chỗ giữ vé đã được giải phóng." : "Trang tự cập nhật khi máy chủ xác nhận giao dịch từ MoMo."}</p>
+        <p className="mt-2 text-[13px] leading-6 text-muted">
+          {paid
+            ? `${paymentMethod} đã xác nhận giao dịch. Vé điện tử hiện có trong tài khoản. ${receiptMessage}`
+            : failed
+              ? "Giao dịch bị từ chối hoặc đã hết hạn. Chỗ giữ vé đã được giải phóng."
+              : `Trang tự cập nhật khi máy chủ xác nhận giao dịch từ ${paymentMethod}.`}
+        </p>
         <div className="mx-auto mt-5 max-w-sm rounded-lg bg-paper px-4 py-3 text-left text-[13px]">
           <div className="flex justify-between gap-3"><span className="text-muted">Mã đơn</span><strong className="font-mono">{order.orderCode}</strong></div>
           <div className="mt-2 flex justify-between gap-3"><span className="text-muted">Sự kiện</span><strong className="text-right">{order.event?.title || "Sự kiện"}</strong></div>

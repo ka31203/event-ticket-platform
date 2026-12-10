@@ -31,6 +31,7 @@ const envSchema = z.object({
   SMTP_USER: z.string().trim().optional(),
   SMTP_PASS: z.string().trim().optional(),
   MAIL_FROM: z.string().trim().optional(),
+  SUPPORT_EMAIL: z.string().trim().email().or(z.literal("")).optional(),
   PASSWORD_RESET_URL: z.string().url().default("http://localhost:5173/reset-password"),
 });
 

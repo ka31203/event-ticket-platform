@@ -21,6 +21,12 @@ const normalizeOrder = (order) => ({
   createdAt: formatDateTime(order.createdAt),
 });
 
+const receiptStatusLabel = (status) => ({
+  SENT: "Đã gửi",
+  PENDING: "Đang gửi",
+  FAILED: "Gửi lỗi",
+}[status] || "Chưa có trạng thái");
+
 export default function AdminOrdersPage() {
   const pushToast = useAppStore((state) => state.pushToast);
   const [orders, setOrders] = useState([]);
@@ -84,7 +90,7 @@ export default function AdminOrdersPage() {
             <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-2" />
             <input
               className="input h-9 pl-9"
-              placeholder="Tìm mã đơn, khách hàng, sự kiện..."
+              placeholder="Tìm mã đơn, tên, email khách hàng, sự kiện..."
               value={query}
               onChange={(event) => setQuery(event.target.value)}
             />
@@ -153,6 +159,10 @@ export default function AdminOrdersPage() {
             <div>
               <dt className="text-muted">Phương thức</dt>
               <dd className="mt-0.5 font-semibold text-ink-900">{detail.method}</dd>
+            </div>
+            <div>
+              <dt className="text-muted">Biên nhận email</dt>
+              <dd className="mt-0.5 font-semibold text-ink-900">{receiptStatusLabel(detail.receiptEmailStatus)}</dd>
             </div>
             <div>
               <dt className="text-muted">Trạng thái</dt>
