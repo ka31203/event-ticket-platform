@@ -48,7 +48,7 @@ export default function SeatSelectionPage() {
   if (!event) {
     return (
       <div className="shell py-8">
-        <EmptyState title="S? ki?n kh?ng t?n t?i" description="S? ki?n n?y kh?ng c?n kh? d?ng." actionLabel="Quay l?i danh s?ch" actionTo="/events" />
+        <EmptyState title="Sự kiện không tồn tại" description="Sự kiện này không còn khả dụng." actionLabel="Quay lại danh sách" actionTo="/events" />
       </div>
     );
   }
