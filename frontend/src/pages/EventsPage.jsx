@@ -111,7 +111,7 @@ export default function EventsPage() {
       events: matchingEvents.length > 0 ? matchingEvents : sortEvents(fallbackEvents, sort),
       showingFallback: matchingEvents.length === 0 && fallbackEvents.length > 0,
     };
-  }, [query, filters, sort]);
+  }, [events, query, filters, sort]);
 
   const totalPages = Math.max(1, Math.ceil(result.events.length / PAGE_SIZE));
   const currentPage = Math.min(page, totalPages);
