@@ -7,7 +7,7 @@ import { useMockLoad } from "../hooks/useMockLoad.js";
 import SearchBar from "../components/SearchBar.jsx";
 import LocationSelector from "../components/LocationSelector.jsx";
 import SectionHeader from "../components/SectionHeader.jsx";
-import EventCard, { CompactEventCard } from "../components/EventCard.jsx";
+import { CompactEventCard } from "../components/EventCard.jsx";
 import EventGrid from "../components/EventGrid.jsx";
 
 const quickSearches = ["Soundwave", "Indie", "Acoustic", "EDM"];
@@ -31,7 +31,7 @@ export default function HomePage() {
       .catch(() => {});
   }, []);
 
-  const currentLocation = locations.find((location) => location.id === locationId) || locations[0] || { name: "Viá»‡t Nam", shortName: "khu vá»±c" };
+  const currentLocation = locations.find((location) => location.id === locationId) || locations[0] || { name: "Việt Nam", shortName: "khu vực" };
   const upcoming = events.filter((event) => event.status !== "ended").sort((a, b) => new Date(a.date) - new Date(b.date));
   const nearYou = upcoming.filter((event) => event.locationId === locationId).slice(0, 6);
   const fallbackNear = nearYou.length > 0 ? nearYou : upcoming.slice(0, 6);
@@ -50,13 +50,13 @@ export default function HomePage() {
           <div>
             <p className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.18em] text-accent">
               <span className="h-px w-6 bg-accent" />
-              Soundpass Â· Äáº·t vÃ© Ã¢m nháº¡c
+              Soundpass · Đặt vé âm nhạc
             </p>
             <h1 className="mt-3 max-w-xl font-display text-[32px] font-extrabold leading-[1.12] sm:text-[42px]">
-              TÃ¬m Ä‘Ãªm nháº¡c gáº§n báº¡n, giá»¯ chá»— trong vÃ i phÃºt.
+              Tìm đêm nhạc gần bạn, giữ chỗ trong vài phút.
             </h1>
             <p className="mt-4 max-w-xl text-[14px] leading-7 text-white/65">
-              Sá»± kiá»‡n theo thÃ nh phá»‘, thá»ƒ loáº¡i vÃ  má»©c giÃ¡. Chá»n gháº¿ hoáº·c vÃ© Ä‘á»©ng, thanh toÃ¡n xong lÃ  cÃ³ mÃ£ QR.
+              Sự kiện theo thành phố, thể loại và mức giá. Chọn ghế hoặc vé đứng, thanh toán xong là có mã QR.
             </p>
             <div className="mt-7 max-w-2xl">
               <div className="flex flex-col gap-2 sm:flex-row">
@@ -68,7 +68,7 @@ export default function HomePage() {
                 </div>
               </div>
               <div className="mt-3 flex flex-wrap items-center gap-2 text-[12px] text-white/45">
-                <span>TÃ¬m nhanh:</span>
+                <span>Tìm nhanh:</span>
                 {quickSearches.map((item) => (
                   <button
                     key={item}
@@ -82,23 +82,23 @@ export default function HomePage() {
               </div>
             </div>
             <div className="mt-8 flex flex-wrap gap-x-6 gap-y-2 border-t border-white/10 pt-5 text-[12px] text-white/55">
-              <span><strong className="text-white">{events.length}</strong> sá»± kiá»‡n</span>
-              <span><strong className="text-white">{locations.length}</strong> thÃ nh phá»‘</span>
-              <span><strong className="text-white">{Math.max(0, categories.length - 1)}</strong> thá»ƒ loáº¡i Ã¢m nháº¡c</span>
-              <span>PhÃ­ dá»‹ch vá»¥ chá»‰ 2%</span>
+              <span><strong className="text-white">{events.length}</strong> sự kiện</span>
+              <span><strong className="text-white">{locations.length}</strong> thành phố</span>
+              <span><strong className="text-white">{Math.max(0, categories.length - 1)}</strong> thể loại âm nhạc</span>
+              <span>Phí dịch vụ chỉ 2%</span>
             </div>
           </div>
 
           <aside className="card border-white/10 bg-white p-4 text-ink-900 shadow-none">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-2">Äang diá»…n ra táº¡i</p>
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-2">Đang diễn ra tại</p>
                 <p className="mt-0.5 flex items-center gap-1.5 text-[15px] font-bold">
                   <MapPin size={15} className="text-accent" />
                   {currentLocation.name}
                 </p>
               </div>
-              <span className="badge badge-accent">{heroPicks.length || fallbackNear.length} sá»± kiá»‡n</span>
+              <span className="badge badge-accent">{heroPicks.length || fallbackNear.length} sự kiện</span>
             </div>
             <div className="mt-3 space-y-2">
               {(heroPicks.length > 0 ? heroPicks : upcoming.slice(0, 2)).map((event) => (
@@ -109,7 +109,7 @@ export default function HomePage() {
               to="/events"
               className="mt-3 flex items-center justify-between rounded-md bg-paper px-3 py-2.5 text-[13px] font-semibold text-ink-900 hover:bg-paper-2"
             >
-              Xem táº¥t cáº£ sá»± kiá»‡n táº¡i {currentLocation.shortName || currentLocation.name}
+              Xem tất cả sự kiện tại {currentLocation.shortName || currentLocation.name}
               <ArrowRight size={15} />
             </Link>
           </aside>
@@ -119,10 +119,10 @@ export default function HomePage() {
       <section className="section">
         <div className="container-page">
           <SectionHeader
-            eyebrow="Theo khu vá»±c"
-            title={`Sáº¯p diá»…n ra táº¡i ${currentLocation.name}`}
-            description="Sá»± kiá»‡n Ä‘Æ°á»£c cáº­p nháº­t theo dá»¯ liá»‡u tháº­t tá»« há»‡ thá»‘ng."
-            actionLabel="Xem táº¥t cáº£"
+            eyebrow="Theo khu vực"
+            title={`Sắp diễn ra tại ${currentLocation.name}`}
+            description="Sự kiện được cập nhật theo dữ liệu thật từ hệ thống."
+            actionLabel="Xem tất cả"
             actionTo="/events"
           />
           <EventGrid events={fallbackNear} loading={loading} skeletonCount={3} />
@@ -132,10 +132,10 @@ export default function HomePage() {
       <section className="border-y border-line bg-white section">
         <div className="container-page">
           <SectionHeader
-            eyebrow="KhÃ¡m phÃ¡"
-            title="Chá»n theo thá»ƒ loáº¡i báº¡n thÃ­ch"
-            description="Tá»« Ä‘Ãªm acoustic trong phÃ²ng trÃ  Ä‘áº¿n festival ngoÃ i trá»i."
-            actionLabel="Táº¥t cáº£ sá»± kiá»‡n"
+            eyebrow="Khám phá"
+            title="Chọn theo thể loại bạn thích"
+            description="Từ đêm acoustic trong phòng trà đến festival ngoài trời."
+            actionLabel="Tất cả sự kiện"
             actionTo="/events"
           />
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -156,7 +156,7 @@ export default function HomePage() {
                   <div className="mt-3">
                     <p className="text-[14px] font-bold">{category.name}</p>
                     <p className={`mt-0.5 text-[12px] ${index === 0 ? "text-white/55" : "text-muted"}`}>
-                      {category.description || "KhÃ¡m phÃ¡ sá»± kiá»‡n"}
+                      {category.description || "Khám phá sự kiện"}
                     </p>
                   </div>
                 </Link>
@@ -168,10 +168,10 @@ export default function HomePage() {
       <section className="section">
         <div className="container-page">
           <SectionHeader
-            eyebrow="ÄÆ°á»£c quan tÃ¢m"
-            title="ÄÃªm nháº¡c Ä‘ang chÃ¡y vÃ©"
-            description="Má»™t vÃ i sá»± kiá»‡n Ä‘Æ°á»£c nhiá»u ngÆ°á»i theo dÃµi nháº¥t hiá»‡n táº¡i."
-            actionLabel="Xem lá»‹ch"
+            eyebrow="Được quan tâm"
+            title="Đêm nhạc đang cháy vé"
+            description="Một vài sự kiện được nhiều người theo dõi nhất hiện tại."
+            actionLabel="Xem lịch"
             actionTo="/events"
           />
           <EventGrid events={featured.length ? featured : upcoming.slice(0, 3)} />
@@ -184,17 +184,17 @@ export default function HomePage() {
             <div>
               <p className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.16em] text-accent">
                 <Sparkles size={13} />
-                Trá»£ lÃ½ Soundpass
+                Trợ lý Soundpass
               </p>
-              <h2 className="mt-2 font-display text-xl font-bold sm:text-2xl">ChÆ°a biáº¿t chá»n Ä‘Ãªm nÃ o? Há»i trá»£ lÃ½ má»™t cÃ¢u.</h2>
+              <h2 className="mt-2 font-display text-xl font-bold sm:text-2xl">Chưa biết chọn đêm nào? Hỏi trợ lý một câu.</h2>
               <p className="mt-2 max-w-2xl text-[13px] leading-6 text-white/60">
-                VÃ­ dá»¥: "Cuá»‘i tuáº§n nÃ y cÃ³ gÃ¬ á»Ÿ TP. Há»“ ChÃ­ Minh?" hoáº·c "TÃ¬m sá»± kiá»‡n EDM dÆ°á»›i 500.000Ä‘".
+                Hỏi tự nhiên theo tên nghệ sĩ, thành phố, ngày diễn hoặc mức giá — trợ lý sẽ tra dữ liệu sự kiện thật để trả lời.
               </p>
             </div>
             <div className="flex flex-wrap gap-2 md:flex-col">
               <Link to="/chatbot" className="btn btn-primary">
                 <Bot size={16} />
-                Má»Ÿ trá»£ lÃ½ AI
+                Mở trợ lý AI
               </Link>
             </div>
           </div>
@@ -203,13 +203,13 @@ export default function HomePage() {
 
       <section className="border-t border-line bg-white pb-16 pt-12">
         <div className="container-page">
-          <SectionHeader eyebrow="Quy trÃ¬nh" title="Bá»‘n bÆ°á»›c lÃ  cÃ³ vÃ©" description="Thiáº¿t káº¿ tá»‘i giáº£n Ä‘á»ƒ Ä‘áº·t vÃ© nhanh cáº£ trÃªn Ä‘iá»‡n thoáº¡i." />
+          <SectionHeader eyebrow="Quy trình" title="Bốn bước là có vé" description="Thiết kế tối giản để đặt vé nhanh cả trên điện thoại." />
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {[
-              { icon: Search, title: "TÃ¬m sá»± kiá»‡n", text: "Lá»c theo thÃ nh phá»‘, ngÃ y, thá»ƒ loáº¡i vÃ  má»©c giÃ¡." },
-              { icon: Ticket, title: "Chá»n chá»—", text: "Chá»n gháº¿ trÃªn sÆ¡ Ä‘á»“ hoáº·c sá»‘ lÆ°á»£ng vÃ© Ä‘á»©ng." },
-              { icon: QrCode, title: "Thanh toÃ¡n", text: "Äiá»n thÃ´ng tin, Ã¡p mÃ£ giáº£m giÃ¡ náº¿u cÃ³." },
-              { icon: CalendarDays, title: "Nháº­n vÃ©", text: "MÃ£ QR hiá»‡n ngay trong VÃ© cá»§a tÃ´i." },
+              { icon: Search, title: "Tìm sự kiện", text: "Lọc theo thành phố, ngày, thể loại và mức giá." },
+              { icon: Ticket, title: "Chọn chỗ", text: "Chọn ghế trên sơ đồ hoặc số lượng vé đứng." },
+              { icon: QrCode, title: "Thanh toán", text: "Điền thông tin, áp mã giảm giá nếu có." },
+              { icon: CalendarDays, title: "Nhận vé", text: "Mã QR hiện sau khi thanh toán được xác nhận." },
             ].map((step, index) => {
               const Icon = step.icon;
               return (
@@ -233,4 +233,3 @@ export default function HomePage() {
     </>
   );
 }
-
