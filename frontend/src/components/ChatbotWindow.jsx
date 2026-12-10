@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
 import { RotateCcw, Send, Sparkles, X } from "lucide-react";
-import { suggestedQuestions } from "../data/chatbot.js";
 import { useChatStore } from "../store/chatStore.js";
 import ChatMessage from "./ChatMessage.jsx";
 
@@ -110,20 +109,12 @@ export default function ChatbotWindow({ inline = false }) {
       </div>
 
       <div className="border-t border-line bg-white px-3 pb-3 pt-2">
-        <div className="no-scrollbar mb-2 flex gap-1.5 overflow-x-auto">
-          {suggestedQuestions.slice(0, 4).map((question) => (
-            <button key={question} type="button" onClick={() => send(question)} className="chip shrink-0 text-[11px]">
-              {question}
-            </button>
-          ))}
-        </div>
-
         <form onSubmit={submit} className="flex items-center gap-2">
           <input
             ref={inputRef}
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
-            placeholder="Hỏi về sự kiện, giá vé, lịch diễn..."
+            placeholder="Hỏi về sự kiện, nghệ sĩ, giá vé, lịch diễn..."
             aria-label="Nhập câu hỏi cho trợ lý"
             className="input h-10 flex-1"
           />

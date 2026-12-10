@@ -1,9 +1,6 @@
 import { prisma } from "../../lib/prisma.js";
 import { compact, eventToContext, findBudget, findCategory, findCity, findTopics, formatPrice, resolveArtists, scoreEvent } from "./knowledge.js";
 
-const geminiApiKey = process.env.GEMINI_API_KEY?.trim();
-const geminiModel = process.env.GEMINI_MODEL?.trim() || "gemini-2.5-flash";
-
 const reply = (text, extra = {}) => ({ text, eventIds: [], artist: null, topics: [], intent: "static", sources: [], ...extra });
 
 const STATIC = {
@@ -152,43 +149,9 @@ function buildEventAnswer(query, r) {
   });
 }
 
-function shouldUseLLM(answer) {
-  return answer.intent === "event" && answer.eventIds.length > 0;
-}
-
-async function askGemini(query, retrievedEvents) {
-  if (!geminiApiKey) return null;
-  const context = retrievedEvents.map(({ _start, ...rest }) => rest);
-  const prompt = [
-    "Bạn là trợ lý đặt vé Soundpass.",
-    "CHỈ dùng thông tin trong CONTEXT để trả lời. Tuyệt đối không bịa thêm sự kiện, nghệ sĩ, giờ, địa điểm hay giá.",
-    "Trả lời tiếng Việt, ngắn gọn, thân thiện, đúng trọng tâm câu hỏi (địa điểm/ngày/giờ/giá nếu có).",
-    "Nếu context không có thông tin phù hợp, nói rõ là hệ thống chưa có thông tin đó.",
-    `CÂU HỎI: ${query}`,
-    `CONTEXT (JSON): ${JSON.stringify(context)}`,
-  ].join("\n");
-
-  const response = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(geminiModel)}:generateContent?key=${encodeURIComponent(geminiApiKey)}`,
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: prompt }] }],
-        generationConfig: { temperature: 0.2, maxOutputTokens: 500 },
-      }),
-      signal: AbortSignal.timeout(9000),
-    },
-  );
-  if (!response.ok) throw new Error(`Gemini HTTP ${response.status}`);
-  const payload = await response.json();
-  const text = payload?.candidates?.[0]?.content?.parts?.map((part) => part.text || "").join("").trim();
-  return text || null;
-}
-
 export async function answerQuestion({ message, history = [] } = {}) {
   const query = String(message || "").trim();
-  if (!query) return { ...STATIC.empty, mode: "local" };
+  if (!query) return { ...STATIC.empty, mode: "rag-local" };
 
   let retrieval;
   try {
@@ -207,13 +170,5 @@ export async function answerQuestion({ message, history = [] } = {}) {
   else if (!topics.isDomainRelated && !artists.length && !city && !category && !budget) grounded = STATIC.offtopic;
   else grounded = buildEventAnswer(query, retrieval);
 
-  if (!shouldUseLLM(grounded) || !geminiApiKey) return { ...grounded, mode: "rag-local" };
-
-  try {
-    const generated = await askGemini(query, retrieval.events);
-    if (generated) return { ...grounded, text: generated, mode: "rag-llm" };
-  } catch (error) {
-    console.error("[chatbot] Gemini thất bại, dùng câu trả lời RAG local:", error.message);
-  }
   return { ...grounded, mode: "rag-local" };
 }

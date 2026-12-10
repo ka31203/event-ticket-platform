@@ -2,16 +2,6 @@ import { events, locations, categories } from "./events.js";
 
 // Fallback local khi backend chatbot không sẵn sàng. Luồng chính là RAG ở backend.
 
-export const suggestedQuestions = [
-  "Suboi có lịch diễn ở đâu và mấy giờ?",
-  "Bùi Lan Hương hát ở đâu?",
-  "Cuối tuần này có gì ở TP. Hồ Chí Minh?",
-  "Tìm sự kiện EDM dưới 500.000 đ",
-  "Sự kiện ở Đà Nẵng có gì?",
-  "Làm sao để mua vé?",
-  "Tôi có thể hủy vé không?",
-];
-
 const removeDiacritics = (text) =>
   String(text || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D");
 const normalize = (text) => removeDiacritics(text).toLowerCase();
