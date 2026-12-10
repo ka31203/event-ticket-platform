@@ -113,11 +113,11 @@ async function sendPaymentSuccessEmail(orderId, { alreadyClaimed = false } = {})
       </div>`;
 
     const resendApiKey = env.RESEND_API_KEY || env.RESEND_API_BLAI;
-    if (resendApiKey) {
+    if (resendApiKey && env.MAIL_FROM) {
       const response = await fetch("https://api.resend.com/emails", {
         method: "POST",
         headers: { Authorization: `Bearer ${resendApiKey}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ from: env.MAIL_FROM || "Soundpass <onboarding@resend.dev>", to: [to], reply_to: env.SUPPORT_EMAIL || undefined, subject, html, text }),
+        body: JSON.stringify({ from: env.MAIL_FROM, to: [to], reply_to: env.SUPPORT_EMAIL || undefined, subject, html, text }),
         signal: AbortSignal.timeout(10000),
       });
       if (!response.ok) {
@@ -145,8 +145,11 @@ async function sendPaymentSuccessEmail(orderId, { alreadyClaimed = false } = {})
       await prisma.order.update({ where: { id: orderId }, data: { receiptEmailSentAt: new Date(), receiptEmailStatus: "SENT", receiptEmailError: null } });
       return true;
     }
-    console.warn("Payment success email not sent: no email provider is configured.");
-    await recordReceiptEmailFailure(orderId, "No email provider configured. Set RESEND_API_KEY or SMTP_USER and SMTP_PASS.");
+    console.warn("Payment success email not sent: email provider configuration is incomplete.");
+    const configurationError = resendApiKey
+      ? "MAIL_FROM is not configured. Set it to an address on a domain verified in Resend, for example Soundpass <receipts@yourdomain.com>. The onboarding@resend.dev sender is for testing only."
+      : "No email provider configured. Set RESEND_API_KEY and MAIL_FROM, or SMTP_USER and SMTP_PASS.";
+    await recordReceiptEmailFailure(orderId, configurationError);
     return false;
   } catch (error) {
     console.error("Payment success email failed:", error?.code || error?.name || "unknown");
@@ -164,6 +167,7 @@ const publicOrder = (order, fallbackEmail) => ({
   paymentMethod: order.payment?.method || "MOMO",
   customerEmail: order.customerEmail || fallbackEmail || null,
   receiptEmailStatus: order.receiptEmailStatus || null,
+  receiptEmailError: order.receiptEmailError || null,
   paymentDetail: order.payment?.method === "MBBANK" ? {
     bank: "MB Bank",
     bin: "970422",
@@ -206,6 +210,7 @@ function issuedBooking(order, fallbackEmail) {
     paymentMethod: order.payment?.method === "MBBANK" ? "MB Bank" : "MoMo",
     customerEmail: order.customerEmail || fallbackEmail || null,
     receiptEmailStatus: order.receiptEmailStatus || null,
+    receiptEmailError: order.receiptEmailError || null,
     qrValue: ticketCodes[0] || "",
     ticketCodes,
     customer: {},
@@ -379,7 +384,7 @@ router.get("/:orderCode", authenticate, asyncHandler(async (req, res) => {
 router.post("/:orderCode/resend-receipt", authenticate, asyncHandler(async (req, res) => {
   const order = await prisma.order.findFirst({
     where: { orderCode: req.params.orderCode, userId: req.user.id },
-    select: { id: true, paymentStatus: true, receiptEmailStatus: true, customerEmail: true },
+    select: { id: true, paymentStatus: true, receiptEmailStatus: true, receiptEmailError: true, customerEmail: true },
   });
   if (!order) throw new AppError("Không tìm thấy đơn hàng.", 404);
   if (order.paymentStatus !== "PAID") throw new AppError("Chỉ gửi lại biên nhận cho đơn đã thanh toán.", 409);
@@ -399,10 +404,11 @@ router.post("/:orderCode/resend-receipt", authenticate, asyncHandler(async (req,
   await sendPaymentSuccessEmail(order.id, { alreadyClaimed: true });
   const updated = await prisma.order.findUnique({
     where: { id: order.id },
-    select: { receiptEmailStatus: true, customerEmail: true },
+    select: { receiptEmailStatus: true, receiptEmailError: true, customerEmail: true },
   });
   return send(res, {
     receiptEmailStatus: updated.receiptEmailStatus,
+    receiptEmailError: updated.receiptEmailError || null,
     customerEmail: updated.customerEmail || req.user.email,
   });
 }));

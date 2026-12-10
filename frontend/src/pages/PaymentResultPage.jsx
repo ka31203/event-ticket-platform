@@ -55,7 +55,7 @@ export default function PaymentResultPage() {
     : order.receiptEmailStatus === "PENDING"
       ? `Đang gửi biên nhận tới ${order.customerEmail || "email nhận đơn"}.`
       : order.receiptEmailStatus === "FAILED"
-        ? `Chưa gửi được email tới ${order.customerEmail || "email nhận đơn"}. Hãy lưu mã đơn bên dưới để bộ phận hỗ trợ tra cứu.`
+        ? `Chưa gửi được email tới ${order.customerEmail || "email nhận đơn"}.${order.receiptEmailError ? ` Lý do: ${order.receiptEmailError}` : " Hãy lưu mã đơn bên dưới để bộ phận hỗ trợ tra cứu."}`
         : `Lưu mã đơn bên dưới để tra cứu; kiểm tra hộp thư rác nếu bạn chưa nhận được biên nhận.`;
   const resendReceipt = async () => {
     if (resendingReceipt) return;
@@ -66,7 +66,9 @@ export default function PaymentResultPage() {
       const result = response.data?.data || response.data;
       setOrder((current) => ({ ...current, ...result }));
       if (result.receiptEmailStatus === "FAILED") {
-        setReceiptRetryError("Gửi lại chưa thành công. Vui lòng thử lại sau hoặc liên hệ hỗ trợ cùng mã đơn.");
+        setReceiptRetryError(result.receiptEmailError
+          ? `Gửi lại chưa thành công: ${result.receiptEmailError}`
+          : "Gửi lại chưa thành công. Vui lòng thử lại sau hoặc liên hệ hỗ trợ cùng mã đơn.");
       }
     } catch (requestError) {
       setReceiptRetryError(requestError.response?.data?.message || "Không gửi lại được biên nhận. Vui lòng thử lại sau.");
