@@ -45,7 +45,7 @@ function mapEvent(event) {
     rating: 4.8,
     tags: [],
     organizer: { name: event.organizer || "SoundPass", description: "", phone: "", email: "" },
-    description: event.description ? String(event.description).split(/\n\n+/).filter(Boolean) : ["Th?ng tin s? ki?n ?ang ???c c?p nh?t."],
+    description: event.description ? String(event.description).split(/\n\n+/).filter(Boolean) : ["Thông tin sự kiện đang được cập nhật."],
     highlights: [],
     seating: { type: "standing" },
     ticketTypes,
@@ -77,7 +77,7 @@ router.get("/regions", asyncHandler(async (_req, res) => {
 
 router.get("/categories", asyncHandler(async (_req, res) => {
   const categories = await prisma.category.findMany({ orderBy: { name: "asc" } });
-  send(res, { categories: [{ id: "all", name: "T?t c?", description: "To?n b? s? ki?n" }, ...categories.map((c) => ({ id: c.slug, dbId: c.id, name: c.name, description: c.description || "" }))] });
+  send(res, { categories: [{ id: "all", name: "Tất cả", description: "Toàn bộ sự kiện" }, ...categories.map((c) => ({ id: c.slug, dbId: c.id, name: c.name, description: c.description || "" }))] });
 }));
 
 export default router;
