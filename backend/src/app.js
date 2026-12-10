@@ -15,6 +15,9 @@ import { errorHandler, notFound } from "./middleware/error.middleware.js";
 
 export const app = express();
 app.disable("x-powered-by");
+// Render's load balancer forwards the client IP through X-Forwarded-For.
+// Trust the single proxy hop so express-rate-limit can key requests correctly.
+app.set("trust proxy", 1);
 app.use(
   helmet({
     contentSecurityPolicy: {
