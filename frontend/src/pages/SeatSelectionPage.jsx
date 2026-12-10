@@ -19,7 +19,25 @@ export default function SeatSelectionPage() {
   const navigate = useNavigate();
   const [event, setEvent] = useState(null);
   const [loadingEvent, setLoadingEvent] = useState(true);
-  useEffect(() => { if (!event) return; let active=true; setLoadingEvent(true); catalogApi.getEvent(id).then((e)=>{ if(active) setEvent(e); }).catch(()=>{ if(active) setEvent(null); }).finally(()=>{ if(active) setLoadingEvent(false); }); return ()=>{active=false}; }, [id]);
+
+  useEffect(() => {
+    let active = true;
+    setLoadingEvent(true);
+    catalogApi
+      .getEvent(id)
+      .then((e) => {
+        if (active) setEvent(e || null);
+      })
+      .catch(() => {
+        if (active) setEvent(null);
+      })
+      .finally(() => {
+        if (active) setLoadingEvent(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [id]);
 
   const eventId = useBookingStore((state) => state.eventId);
   const seats = useBookingStore((state) => state.seats);
@@ -43,12 +61,24 @@ export default function SeatSelectionPage() {
     if (!ticket || ticket.total <= ticket.sold) return;
     const current = useBookingStore.getState().quantities;
     if (!current[ticket.id]) setQuantity(ticket.id, 1, Math.min(10, ticket.total - ticket.sold));
-    requestAnimationFrame(() => document.getElementById(`ticket-${ticket.id}`)?.scrollIntoView({ behavior: "smooth", block: "center" }));
+    requestAnimationFrame(() =>
+      document.getElementById(`ticket-${ticket.id}`)?.scrollIntoView({ behavior: "smooth", block: "center" }),
+    );
   }, [event, eventId, searchParams, setQuantity]);
+
+  if (loadingEvent) {
+    return <div className="container-page py-12 text-[13px] text-muted">Đang tải sự kiện...</div>;
+  }
+
   if (!event) {
     return (
       <div className="shell py-8">
-        <EmptyState title="Sự kiện không tồn tại" description="Sự kiện này không còn khả dụng." actionLabel="Quay lại danh sách" actionTo="/events" />
+        <EmptyState
+          title="Sự kiện không tồn tại"
+          description="Sự kiện này không còn khả dụng."
+          actionLabel="Quay lại danh sách"
+          actionTo="/events"
+        />
       </div>
     );
   }
@@ -146,7 +176,7 @@ export default function SeatSelectionPage() {
               </>
             ) : (
               <div className="space-y-2.5">
-                                {event.ticketTypes.map((type) => {
+                {event.ticketTypes.map((type) => {
                   const remaining = Math.max(0, type.total - type.sold);
                   return (
                     <TicketTypeCard
@@ -184,19 +214,14 @@ export default function SeatSelectionPage() {
         </aside>
       </div>
 
-      {/* CTA cố định trên mobile — không chồng lên thanh điều hướng dưới cùng */}
+      {/* CTA cố định trên mobile */}
       <div className="fixed inset-x-0 bottom-16 z-30 border-t border-line bg-white px-4 py-2.5 shadow-[0_-6px_20px_-16px_rgba(11,18,27,0.5)] md:hidden">
         <div className="flex items-center gap-3">
           <div className="min-w-0 flex-1">
             <p className="text-[11px] text-muted">{selection.count} vé · Tổng cộng</p>
             <p className="truncate text-[15px] font-bold text-ink-900">{formatVnd(total)}</p>
           </div>
-          <button
-            type="button"
-            onClick={continueToCheckout}
-            disabled={selection.count === 0}
-            className="btn btn-primary shrink-0"
-          >
+          <button type="button" onClick={continueToCheckout} disabled={selection.count === 0} className="btn btn-primary shrink-0">
             Tiếp tục
           </button>
         </div>

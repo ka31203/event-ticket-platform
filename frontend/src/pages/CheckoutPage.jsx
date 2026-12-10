@@ -55,7 +55,25 @@ export default function CheckoutPage() {
   const setPromo = useBookingStore((state) => state.setPromo);
   const resetBooking = useBookingStore((state) => state.resetBooking);
 
-  const event = getEventById(eventId);
+  const [event, setEvent] = useState(null);
+  const [loadingEvent, setLoadingEvent] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    if (!eventId) {
+      setEvent(null);
+      setLoadingEvent(false);
+      return () => { active = false; };
+    }
+    setLoadingEvent(true);
+    catalogApi
+      .getEvent(eventId)
+      .then((e) => { if (active) setEvent(e || null); })
+      .catch(() => { if (active) setEvent(null); })
+      .finally(() => { if (active) setLoadingEvent(false); });
+    return () => { active = false; };
+  }, [eventId]);
+
   const selection = getSelection(event, seats, quantities);
   const { discount, total } = calculateTotal(selection.subtotal, selection.fee, promoApplied);
 
