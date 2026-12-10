@@ -181,6 +181,16 @@ function issuedBooking(order, fallbackEmail) {
   return {
     id: order.orderCode,
     eventId: order.event.slug,
+    event: {
+      id: order.event.slug,
+      name: order.event.title,
+      image: order.event.imageUrl || "",
+      venue: order.event.location || "",
+      address: order.event.address || "",
+      date: order.event.startDate?.toISOString?.().slice(0, 10) || "",
+      time: order.event.startDate?.toISOString?.().slice(11, 16) || "",
+      locationId: order.event.region?.slug || "",
+    },
     status: "confirmed",
     paymentStatus: "PAID",
     bookedAt: order.createdAt,
@@ -358,6 +368,10 @@ router.get("/:orderCode", authenticate, asyncHandler(async (req, res) => {
       return tx.order.findUnique({ where: { id: current.id }, include: { event: true, items: { include: { ticketType: true } }, tickets: true } });
     });
     return send(res, changed.paymentStatus === "PAID" ? issuedBooking(changed, req.user.email) : publicOrder(changed, req.user.email));
+  }
+  if (order.paymentStatus === "PAID" && !order.receiptEmailStatus) {
+    await sendPaymentSuccessEmail(order.id);
+    order = await prisma.order.findFirst({ where: { id: order.id, userId: req.user.id }, include: { event: true, items: { include: { ticketType: true } }, tickets: true, payment: true } });
   }
   send(res, order.paymentStatus === "PAID" ? issuedBooking(order, req.user.email) : publicOrder(order, req.user.email));
 }));

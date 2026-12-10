@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Clock3, Download, MapPin, QrCode, XCircle } from "lucide-react";
 import { formatLongDate, formatTime, formatVnd } from "../utils/format.js";
@@ -43,8 +43,14 @@ function Info({ label, value, mono = false }) {
   );
 }
 
-export default function BookingCard({ booking, event, onCancel }) {
-  const [showQr, setShowQr] = useState(false);
+export default function BookingCard({ booking, event, onCancel, initialShowQr = false, highlighted = false }) {
+  const [showQr, setShowQr] = useState(initialShowQr);
+
+  useEffect(() => {
+    if (highlighted) {
+      document.getElementById(`ticket-order-${booking.id}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+  }, [booking.id, highlighted]);
 
   if (!event) return null;
 
@@ -57,7 +63,7 @@ export default function BookingCard({ booking, event, onCancel }) {
   const isPast = eventDate < new Date() || booking.status === "used";
 
   return (
-    <article className="card overflow-hidden">
+    <article id={`ticket-order-${booking.id}`} className={`card scroll-mt-24 overflow-hidden ${highlighted ? "ring-2 ring-accent ring-offset-2" : ""}`}>
       <div className="flex gap-3 p-3.5">
         <div className="h-20 w-20 shrink-0 overflow-hidden rounded-md bg-ink-900">
           <img
@@ -98,13 +104,19 @@ export default function BookingCard({ booking, event, onCancel }) {
       </div>
 
       {paid && showQr && (
-        <div className="flex flex-col items-start gap-3 border-t border-line px-3.5 py-3 sm:flex-row sm:items-center">
-          {ticketCodes.map((code) => <QRCodeTicket key={code} value={code} size={112} />)}
-          <div className="text-[12px] text-muted">
+        <div className="border-t border-line bg-paper/40 px-3.5 py-4">
+          <div className="mb-3 text-[12px] text-muted">
             <p className="font-semibold text-ink-900">Đưa mã này cho nhân viên soát vé</p>
-            <p className="mt-1 max-w-xs">
-              Mỗi mã chỉ dùng một lần. Không chụp màn hình và chia sẻ mã cho người khác.
-            </p>
+            <p className="mt-1">Mỗi mã chỉ dùng một lần. Giữ kín mã QR và xuất trình khi vào cổng.</p>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {ticketCodes.map((code, index) => (
+              <div key={code} className="flex flex-col items-center rounded-lg border border-line bg-white p-3">
+                <p className="mb-2 text-[11px] font-semibold text-ink-900">Vé {index + 1}/{ticketCodes.length}</p>
+                <QRCodeTicket value={code} size={132} />
+                <code className="mt-2 max-w-full break-all text-center text-[10px] text-muted">{code}</code>
+              </div>
+            ))}
           </div>
         </div>
       )}

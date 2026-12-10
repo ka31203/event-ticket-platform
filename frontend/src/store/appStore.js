@@ -47,7 +47,9 @@ export const useAppStore = create((set, get) => ({
   bookings: localStorage.getItem("event-platform-token") ? readLocal("sp-bookings", []) : [],
   addBooking: (booking) =>
     set((state) => {
-      const bookings = [booking, ...state.bookings];
+      const existing = state.bookings.find((item) => item.id === booking.id);
+      if (existing && JSON.stringify(existing) === JSON.stringify(booking)) return state;
+      const bookings = [booking, ...state.bookings.filter((item) => item.id !== booking.id)];
       writeLocal("sp-bookings", bookings);
       return { bookings };
     }),

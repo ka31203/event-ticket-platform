@@ -29,8 +29,7 @@ export default function PaymentResultPage() {
           setOrder(data);
           if (data.paymentStatus === "PAID") {
             const booking = { ...data, id: data.id || data.orderCode, eventId: data.eventId || data.event?.id, total: data.total ?? data.totalAmount, seats: data.seats || [], status: "confirmed", paymentStatus: "PAID", paymentMethod: data.paymentMethod || "MoMo", qrValue: data.qrValue || data.ticketCodes?.[0] || "", zoneName: data.zoneName || data.items?.map((item) => item.name).join(", ") || data.event?.title, bookedAt: data.bookedAt || new Date().toISOString(), customer: {} };
-            const current = useAppStore.getState().bookings;
-            if (!current.some((item) => item.id === booking.id)) useAppStore.getState().addBooking(booking);
+            useAppStore.getState().addBooking(booking);
           }
         }
       } catch (requestError) {
@@ -123,8 +122,8 @@ export default function PaymentResultPage() {
           <div className="mt-2 flex justify-between gap-3"><span className="text-muted">Tổng tiền</span><strong>{formatVnd(order.total ?? order.totalAmount)}</strong></div>
         </div>
         <div className="mt-6 flex flex-wrap justify-center gap-2">
-          {paid && <Link to="/my-tickets" className="btn btn-primary">Xem vé của tôi</Link>}
-          {paid && ticketCodes.length > 0 && <a href="#paid-ticket-qr" className="btn btn-primary">Mở QR vé</a>}
+          {paid && <Link to={`/my-tickets?order=${encodeURIComponent(order.orderCode)}`} className="btn btn-secondary">Xem vé của tôi</Link>}
+          {paid && ticketCodes.length > 0 && <Link to={`/my-tickets?order=${encodeURIComponent(order.orderCode)}&showQr=1`} className="btn btn-primary">Mở QR vé</Link>}
           {!paid && !failed && <Link to={`/payment/pending?order=${encodeURIComponent(order.orderCode)}`} className="btn btn-primary">Theo dõi trạng thái</Link>}
           <Link to="/events" className="btn btn-secondary">Danh sách sự kiện</Link>
         </div>

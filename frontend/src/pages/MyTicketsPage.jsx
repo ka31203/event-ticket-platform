@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { CalendarClock, CalendarDays, History, Ticket, XCircle } from "lucide-react";
 import { getEventById } from "../data/events.js";
 import { useAppStore } from "../store/appStore.js";
@@ -16,6 +16,9 @@ const tabs = [
 ];
 
 export default function MyTicketsPage() {
+  const [params] = useSearchParams();
+  const requestedOrder = params.get("order");
+  const openRequestedQr = params.get("showQr") === "1";
   const bookings = useAppStore((state) => state.bookings);
   const cancelBooking = useAppStore((state) => state.cancelBooking);
   const pushToast = useAppStore((state) => state.pushToast);
@@ -31,19 +34,32 @@ export default function MyTicketsPage() {
       .then((response) => {
         if (!active) return;
         const remoteBookings = response.data?.data || response.data || [];
-        const localIds = new Set(useAppStore.getState().bookings.map((item) => item.id));
-        remoteBookings.filter((item) => !localIds.has(item.id)).forEach(addBooking);
+        const localById = new Map(useAppStore.getState().bookings.map((item) => [item.id, item]));
+        remoteBookings.forEach((booking) => {
+          const local = localById.get(booking.id);
+          if (!local || !local.ticketCodes?.length) addBooking(booking);
+        });
       })
       .catch(() => {});
     return () => { active = false; };
   }, [token, addBooking]);
+
+  useEffect(() => {
+    if (!requestedOrder) return;
+    const booking = bookings.find((item) => item.id === requestedOrder);
+    if (!booking) return;
+    const event = booking.event || getEventById(booking.eventId);
+    if (!event) return;
+    const isPast = new Date(`${event.date}T${event.time || "00:00"}:00`).getTime() < Date.now() || booking.status === "used";
+    setTab(booking.status === "cancelled" ? "cancelled" : isPast ? "past" : "upcoming");
+  }, [bookings, requestedOrder]);
 
   const groups = useMemo(() => {
     const result = { upcoming: [], past: [], cancelled: [] };
     const now = Date.now();
 
     bookings.forEach((booking) => {
-      const event = getEventById(booking.eventId);
+      const event = booking.event || getEventById(booking.eventId);
       if (!event) return;
       const item = { booking, event };
 
@@ -138,6 +154,8 @@ export default function MyTicketsPage() {
               booking={booking}
               event={event}
               onCancel={setBookingToCancel}
+              initialShowQr={openRequestedQr && booking.id === requestedOrder}
+              highlighted={booking.id === requestedOrder}
             />
           ))}
         </div>
