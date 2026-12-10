@@ -23,9 +23,7 @@ export default function Footer() {
             <li><Link to="/events" className="hover:text-white">Tất cả sự kiện</Link></li>
             <li><Link to="/my-tickets" className="hover:text-white">Vé của tôi</Link></li>
             <li><Link to="/chatbot" className="hover:text-white">Trợ lý AI</Link></li>
-            {user?.role === "ADMIN" && (
-              <li><Link to="/admin" className="hover:text-white">Khu vực quản trị</Link></li>
-            )}
+            {user?.role === "ADMIN" && <li><Link to="/admin" className="hover:text-white">Khu vực quản trị</Link></li>}
           </ul>
         </div>
 
@@ -42,18 +40,9 @@ export default function Footer() {
         <div>
           <h3 className="text-[12px] font-bold uppercase tracking-wide text-white">Liên hệ</h3>
           <ul className="mt-3 space-y-2.5 text-[13px]">
-            <li className="flex items-start gap-2">
-              <MapPin size={15} className="mt-0.5 shrink-0 text-white/40" />
-              26 Lý Tự Trọng, Quận 1, TP. Hồ Chí Minh
-            </li>
-            <li className="flex items-center gap-2">
-              <Phone size={15} className="shrink-0 text-white/40" />
-              028 7300 2026
-            </li>
-            <li className="flex items-center gap-2">
-              <Mail size={15} className="shrink-0 text-white/40" />
-              hotro@soundpass.vn
-            </li>
+            <li className="flex items-start gap-2"><MapPin size={15} className="mt-0.5 shrink-0 text-white/40" />26 Lê Tự Trọng, Quận 1, TP. Hồ Chí Minh</li>
+            <li className="flex items-center gap-2"><Phone size={15} className="shrink-0 text-white/40" />028 7300 2026</li>
+            <li className="flex items-center gap-2"><Mail size={15} className="shrink-0 text-white/40" />hotro@soundpass.vn</li>
           </ul>
         </div>
       </div>

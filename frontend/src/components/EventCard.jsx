@@ -14,11 +14,11 @@ function EventCover({ event, className = "" }) {
   const [failed, setFailed] = useState(false);
 
   return (
-    <div className="relative h-full w-full" style={{ backgroundColor: event.tone }}>
+    <div className="relative h-full w-full" style={{ backgroundColor: event.tone || "#1f3040" }}>
       <div className="absolute inset-0 grid place-items-center px-4 text-center">
         <span className="font-display text-base font-bold leading-tight text-white/75">{event.name}</span>
       </div>
-      {!failed && (
+      {!failed && event.image && (
         <img
           src={event.image}
           alt={event.name}
@@ -36,13 +36,13 @@ export function CompactEventCard({ event, onSelect }) {
     <Link
       to={`/events/${event.id}`}
       onClick={onSelect}
-      className="flex items-center gap-3 rounded-lg border border-line bg-white p-2 transition hover:border-[#cfc8ba]"
+      className="group flex items-center gap-3 rounded-xl border border-line bg-white p-2.5 transition hover:-translate-y-0.5 hover:border-[#d8d0c2] hover:shadow-card"
     >
-      <div className="h-14 w-14 shrink-0 overflow-hidden rounded-md">
+      <div className="h-14 w-14 shrink-0 overflow-hidden rounded-lg">
         <EventCover event={event} />
       </div>
       <div className="min-w-0 flex-1">
-        <p className="truncate text-[13px] font-semibold text-ink-900">{event.name}</p>
+        <p className="truncate text-[13px] font-semibold text-ink-900 group-hover:text-accent-dark">{event.name}</p>
         <p className="mt-0.5 flex items-center gap-1 text-[11px] text-muted">
           <CalendarDays size={11} />
           {formatDate(event.date)} · {formatTime(event.time)}
@@ -60,20 +60,18 @@ export default function EventCard({ event, variant = "default" }) {
   const remaining = remainingTickets(event);
 
   return (
-    <article className="card group flex flex-col overflow-hidden transition hover:border-[#cfc8ba]">
+    <article className="card group flex flex-col overflow-hidden transition duration-200 hover:-translate-y-1 hover:border-[#d8d0c2] hover:shadow-[0_16px_40px_-24px_rgba(16,26,38,0.45)]">
       <Link to={`/events/${event.id}`} className="relative block aspect-[16/10] overflow-hidden bg-ink-900">
-        <EventCover
-          event={event}
-          className="transition duration-300 group-hover:scale-[1.03]"
-        />
-        <span className="absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-md bg-white/95 px-2 py-1 text-[12px] font-semibold text-ink-900 shadow-sm">
+        <EventCover event={event} className="transition duration-500 group-hover:scale-[1.04]" />
+        <div className="absolute inset-0 bg-gradient-to-t from-black/35 via-transparent to-transparent" />
+        <span className="absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full bg-white/95 px-2.5 py-1 text-[12px] font-semibold text-ink-900 shadow-sm">
           <CalendarDays size={13} />
           {formatDate(event.date)}
         </span>
         {soldOut ? (
           <span className="badge badge-danger absolute right-3 top-3">Hết vé</span>
         ) : (
-          <span className="absolute right-3 top-3 rounded-md bg-ink-950/75 px-2 py-1 text-[11px] font-medium text-white backdrop-blur-sm">
+          <span className="absolute right-3 top-3 rounded-full bg-ink-950/70 px-2.5 py-1 text-[11px] font-medium text-white backdrop-blur-sm">
             {eventCategoryName(event)}
           </span>
         )}
@@ -85,19 +83,19 @@ export default function EventCard({ event, variant = "default" }) {
             {event.name}
           </Link>
         </h3>
-        <p className="mt-1 line-clamp-1 text-[13px] text-muted">{event.artist}</p>
+        <p className="mt-1 line-clamp-1 text-[13px] text-muted">{event.artist || "SoundPass"}</p>
 
         <p className="mt-2.5 flex items-center gap-1.5 text-[12px] text-muted">
           <MapPin size={13} className="shrink-0 text-muted-2" />
           <span className="truncate">
-            {event.venue}, {eventLocationName(event)}
+            {event.venue}{eventLocationName(event) ? `, ${eventLocationName(event)}` : ""}
           </span>
         </p>
 
         <div className="mt-auto flex items-end justify-between gap-3 pt-4">
           <div>
             <p className="text-[11px] text-muted-2">Giá từ</p>
-            <p className="text-[15px] font-bold text-ink-900">{formatVnd(minTicketPrice(event))}</p>
+            <p className="text-[16px] font-extrabold text-ink-900">{formatVnd(minTicketPrice(event))}</p>
           </div>
           {soldOut ? (
             <span className="text-[12px] font-medium text-danger">Tạm hết vé</span>
@@ -108,7 +106,7 @@ export default function EventCard({ event, variant = "default" }) {
           )}
         </div>
 
-        {!soldOut && remaining <= 120 && (
+        {!soldOut && remaining > 0 && remaining <= 120 && (
           <p className="mt-2 text-[11px] font-medium text-warning">Chỉ còn {remaining} vé</p>
         )}
       </div>

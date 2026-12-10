@@ -7,7 +7,6 @@ import RecommendationCard from "./RecommendationCard.jsx";
 export default function ChatMessage({ message }) {
   const setOpen = useChatStore((state) => state.setOpen);
 
-  // Đọc action lúc bấm nút để selector luôn trả về cùng một giá trị ổn định.
   const retry = (text) => {
     const { retry: retryAction, send } = useChatStore.getState();
     if (retryAction) retryAction(text);
@@ -53,7 +52,7 @@ export default function ChatMessage({ message }) {
 
         {message.sources?.length > 0 && (
           <p className="mt-1.5 text-[10px] text-muted-2">
-            Trả lời từ {message.mode === "llm" ? "LLM + RAG" : "dữ liệu sự kiện Soundpass"}
+            Trả lời từ {message.mode === "rag-llm" || message.mode === "llm" ? "AI + dữ liệu sự kiện (RAG)" : "dữ liệu sự kiện Soundpass"}
             {message.artist ? ` · ${message.artist}` : ""}
           </p>
         )}

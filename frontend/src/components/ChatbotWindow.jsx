@@ -48,10 +48,6 @@ export default function ChatbotWindow({ inline = false }) {
     setDraft("");
   };
 
-  const pickSuggestion = (question) => {
-    send(question);
-  };
-
   const panel = (
     <div
       className={`relative flex flex-col overflow-hidden bg-white ${
@@ -68,7 +64,7 @@ export default function ChatbotWindow({ inline = false }) {
           <p className="text-sm font-bold text-ink-900">Trợ lý Soundpass</p>
           <p className="flex items-center gap-1.5 text-[11px] text-muted">
             <span className="h-1.5 w-1.5 rounded-full bg-success" />
-            Trả lời tự động · có thể sai sót
+            Trả lời dựa trên dữ liệu sự kiện
           </p>
         </div>
         <button
@@ -116,12 +112,7 @@ export default function ChatbotWindow({ inline = false }) {
       <div className="border-t border-line bg-white px-3 pb-3 pt-2">
         <div className="no-scrollbar mb-2 flex gap-1.5 overflow-x-auto">
           {suggestedQuestions.slice(0, 4).map((question) => (
-            <button
-              key={question}
-              type="button"
-              onClick={() => pickSuggestion(question)}
-              className="chip shrink-0 text-[11px]"
-            >
+            <button key={question} type="button" onClick={() => send(question)} className="chip shrink-0 text-[11px]">
               {question}
             </button>
           ))}
@@ -132,7 +123,7 @@ export default function ChatbotWindow({ inline = false }) {
             ref={inputRef}
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
-            placeholder="Hỏi về sự kiện, giá vé..."
+            placeholder="Hỏi về sự kiện, giá vé, lịch diễn..."
             aria-label="Nhập câu hỏi cho trợ lý"
             className="input h-10 flex-1"
           />
@@ -153,11 +144,7 @@ export default function ChatbotWindow({ inline = false }) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center sm:inset-auto sm:bottom-24 sm:right-6 sm:block">
-      <div
-        className="absolute inset-0 bg-ink-950/40 sm:hidden"
-        onClick={() => setOpen(false)}
-        aria-hidden="true"
-      />
+      <div className="absolute inset-0 bg-ink-950/40 sm:hidden" onClick={() => setOpen(false)} aria-hidden="true" />
       <div className="relative w-full sm:w-auto">{panel}</div>
     </div>
   );

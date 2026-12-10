@@ -56,7 +56,7 @@ export default function Navbar() {
   };
 
   return (
-    <header className="sticky top-0 z-40 border-b border-white/10 bg-ink-950">
+    <header className="sticky top-0 z-40 border-b border-white/10 bg-ink-950/95 backdrop-blur">
       <div className="container-page flex h-16 items-center gap-5">
         <Brand />
 
@@ -103,42 +103,22 @@ export default function Navbar() {
                     <p className="truncate text-[13px] font-semibold text-ink-900">{user.name}</p>
                     <p className="truncate text-[11px] text-muted">{user.email}</p>
                   </div>
-                  <Link
-                    to="/profile"
-                    onClick={() => setMenuOpen(false)}
-                    className="flex items-center gap-2.5 px-3 py-2 text-[13px] text-ink-800 hover:bg-paper"
-                    role="menuitem"
-                  >
+                  <Link to="/profile" onClick={() => setMenuOpen(false)} className="flex items-center gap-2.5 px-3 py-2 text-[13px] text-ink-800 hover:bg-paper" role="menuitem">
                     <UserRound size={15} className="text-muted" />
                     Hồ sơ cá nhân
                   </Link>
-                  <Link
-                    to="/my-tickets"
-                    onClick={() => setMenuOpen(false)}
-                    className="flex items-center gap-2.5 px-3 py-2 text-[13px] text-ink-800 hover:bg-paper"
-                    role="menuitem"
-                  >
+                  <Link to="/my-tickets" onClick={() => setMenuOpen(false)} className="flex items-center gap-2.5 px-3 py-2 text-[13px] text-ink-800 hover:bg-paper" role="menuitem">
                     <Ticket size={15} className="text-muted" />
                     Vé của tôi
                   </Link>
                   {user?.role === "ADMIN" && (
-                    <Link
-                      to="/admin"
-                      onClick={() => setMenuOpen(false)}
-                      className="flex items-center gap-2.5 px-3 py-2 text-[13px] text-ink-800 hover:bg-paper"
-                      role="menuitem"
-                    >
+                    <Link to="/admin" onClick={() => setMenuOpen(false)} className="flex items-center gap-2.5 px-3 py-2 text-[13px] text-ink-800 hover:bg-paper" role="menuitem">
                       <LayoutDashboard size={15} className="text-muted" />
                       Khu vực quản trị
                     </Link>
                   )}
                   <div className="my-1 border-t border-line" />
-                  <button
-                    type="button"
-                    onClick={handleSignOut}
-                    className="flex w-full items-center gap-2.5 px-3 py-2 text-left text-[13px] text-ink-800 hover:bg-paper"
-                    role="menuitem"
-                  >
+                  <button type="button" onClick={handleSignOut} className="flex w-full items-center gap-2.5 px-3 py-2 text-left text-[13px] text-ink-800 hover:bg-paper" role="menuitem">
                     <LogOut size={15} className="text-muted" />
                     Đăng xuất
                   </button>
@@ -174,27 +154,17 @@ export default function Navbar() {
                   to={item.to}
                   onClick={() => setMobileOpen(false)}
                   className={({ isActive }) =>
-                    `rounded-md px-3 py-2 text-[14px] font-medium ${
-                      isActive ? "bg-white/10 text-white" : "text-white/70 hover:bg-white/5"
-                    }`
+                    `rounded-md px-3 py-2 text-[14px] font-medium ${isActive ? "bg-white/10 text-white" : "text-white/70 hover:bg-white/5"}`
                   }
                 >
                   {item.label}
                 </NavLink>
               ))}
-              <NavLink
-                to="/profile"
-                onClick={() => setMobileOpen(false)}
-                className="rounded-md px-3 py-2 text-[14px] font-medium text-white/70 hover:bg-white/5"
-              >
+              <NavLink to="/profile" onClick={() => setMobileOpen(false)} className="rounded-md px-3 py-2 text-[14px] font-medium text-white/70 hover:bg-white/5">
                 Hồ sơ cá nhân
               </NavLink>
               {user?.role === "ADMIN" && (
-                <NavLink
-                  to="/admin"
-                  onClick={() => setMobileOpen(false)}
-                  className="rounded-md px-3 py-2 text-[14px] font-medium text-white/70 hover:bg-white/5"
-                >
+                <NavLink to="/admin" onClick={() => setMobileOpen(false)} className="rounded-md px-3 py-2 text-[14px] font-medium text-white/70 hover:bg-white/5">
                   Khu vực quản trị
                 </NavLink>
               )}

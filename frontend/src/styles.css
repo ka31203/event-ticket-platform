@@ -43,7 +43,7 @@
   body {
     margin: 0;
     min-width: 320px;
-    background: var(--color-paper);
+    background: radial-gradient(1200px 500px at 10% -10%, #fff3ec 0%, transparent 60%), var(--color-paper);
     color: var(--color-ink-900);
     font-family: var(--font-sans);
     font-size: 15px;

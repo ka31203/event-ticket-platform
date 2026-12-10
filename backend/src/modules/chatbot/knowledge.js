@@ -1,7 +1,4 @@
-// RAG knowledge base cho chatbot: dùng chung dữ liệu sự kiện với frontend/seed
-// để ID sự kiện, tên ca sĩ, giờ diễn và địa điểm luôn khớp nhau.
-import { categories, events, locations } from "../../../../frontend/src/data/events.js";
-
+// Tiện ích NLP nhẹ cho chatbot (không phụ thuộc dữ liệu tĩnh).
 export const normalize = (text) =>
   String(text ?? "")
     .normalize("NFD")
@@ -12,25 +9,22 @@ export const normalize = (text) =>
 export const compact = (text) =>
   normalize(text).replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
 
-const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-
 const hasWord = (text, pattern) => new RegExp(`(^|[^a-z0-9])${pattern}([^a-z0-9]|$)`).test(text);
 
-const formatPrice = (value) => `${Number(value || 0).toLocaleString("vi-VN")} ₫`;
-
-const formatDate = (value) => {
-  const [year, month, day] = String(value || "").split("-");
-  return day && month && year ? `${day}/${month}/${year}` : String(value || "");
+export const formatPrice = (value) => `${Number(value || 0).toLocaleString("vi-VN")} đ`;
+export const formatDate = (value) => {
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) {
+    const [y, m, day] = String(value || "").split("-");
+    return day && m && y ? `${day}/${m}/${y}` : String(value || "");
+  }
+  return d.toLocaleDateString("vi-VN");
 };
-
-const locationName = (id) => locations.find((location) => location.id === id)?.name || "";
-
-const categoryName = (id) => categories.find((category) => category.id === id)?.name || "";
-
-const eventDateTime = (event) => new Date(`${event.date}T${event.time || "00:00"}:00`);
-
-export const isUpcoming = (event, now = new Date()) =>
-  event.status !== "ended" && eventDateTime(event) >= now;
+export const formatTime = (value) => {
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return String(value || "").slice(11, 16) || "";
+  return d.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit", hour12: false });
+};
 
 const CITY_PATTERNS = [
   ["hcm", "(ho chi minh|hcm|sai gon|saigon|tp hcm|thanh pho ho chi minh)"],
@@ -40,7 +34,6 @@ const CITY_PATTERNS = [
   ["hp", "(hai phong|haiphong)"],
   ["hue", "hue"],
 ];
-
 const CATEGORY_PATTERNS = [
   ["edm", "(edm|electronic|house|techno|club|dj)"],
   ["indie", "indie"],
@@ -49,232 +42,120 @@ const CATEGORY_PATTERNS = [
   ["festival", "(festival|le hoi)"],
   ["live", "(live|concert|hoa nhac|nhac song|rock|metal|giao huong)"],
 ];
-
 const TOPIC_PATTERNS = {
-  where: "(o dau|dia diem|dia chi|venues?|cho nao|vi tri|dat o|toa do|dien ra o|that hien o)",
-  when: "(may gio|may h|luc may|gio|thoi gian|khi nao|ngay nao|bat dau|ket thuc|den may gio|vao luc)",
-  schedule: "(lich dien|lich|schedule|nhung ngay|cac ngay|nhung show|cac show|danh sach|nhung su kien)",
-  price: "(gia|bao nhieu|price|tien|re nhat|cao nhat|chiet khau)",
-  buy: "(mua ve|dat ve|thanh toan|payment|checkout|quy trinh|muon ve|muon mua)",
+  where: "(o dau|dia diem|dia chi|venue|cho nao|vi tri|dien ra o|to chuc o)",
+  when: "(may gio|may h|luc may|gio nao|thoi gian|khi nao|ngay nao|bat dau|ket thuc|vao luc)",
+  schedule: "(lich dien|lich|schedule|nhung ngay|cac ngay|nhung show|cac show|danh sach|sap toi)",
+  price: "(gia|bao nhieu|price|tien|re nhat|cao nhat|duoi|tren)",
+  buy: "(mua ve|dat ve|thanh toan|payment|checkout|quy trinh|muon ve|muon mua|cach mua)",
   cancel: "(huy ve|huy|hoan tien|refund|cancel|khong di duoc)",
-  exist: "(co hat|co dien|co tham gia|co mat|hang khong|co sanh|co show|line up|line-up|nghe si nao)",
+  exist: "(co hat|co dien|co tham gia|co show|co su kien|co khong|co lich)",
   greeting: "(xin chao|chao ban|chao|hello|hi|hey)",
 };
-
 const REFERRAL_PATTERN = /(ca si nay|nghe si nay|ban ay|anh ay|co ay|show do|nguoi do|toi vua hoi|vua nhac)/;
 
-const STOP_ALIASES = new Set(["khach moi", "nhom", "dan nhac", "cac nghi si", "nghi si", "nhac", "moi"]);
-
-// Sinh alias từ chính dữ liệu sự kiện: "Vũ." → "vu", "Da LAB" → "da lab"/"dalab",
-// "nhóm MTV" → "mtv". Ưu tiên alias đầy đủ để tránh khớp nhầm từ thông thường.
-const ARTIST_ALIASES = new Map();
-for (const event of events) {
-  const parts = String(event.artist || "").split(/[,/]|&|\s+va\s+|\s+ft\.?\s+|\s+feat\.?\s+/i);
-  for (const part of parts) {
-    const canonical = part.trim().replace(/[.\s]+$/g, "").trim();
-    if (!canonical) continue;
-    const base = compact(canonical);
-    if (base.length < 2 || STOP_ALIASES.has(base)) continue;
-    if (!ARTIST_ALIASES.has(canonical)) ARTIST_ALIASES.set(canonical, new Set());
-    const aliases = ARTIST_ALIASES.get(canonical);
-    aliases.add(base);
-    const squashed = base.replace(/\s+/g, "");
-    if (squashed.length >= 3) aliases.add(squashed);
-    if (base.startsWith("dj ")) {
-      const withoutDj = base.slice(3);
-      if (withoutDj.length >= 3) aliases.add(withoutDj);
-    }
-    if (base.startsWith("nhom ")) {
-      const groupName = base.slice(5);
-      if (groupName.length >= 3) aliases.add(groupName);
-    }
-  }
+export function findTopics(text) {
+  const source = compact(text);
+  const topics = {};
+  for (const [topic, pattern] of Object.entries(TOPIC_PATTERNS)) topics[topic] = hasWord(source, pattern);
+  const isDomainRelated =
+    Object.entries(topics).some(([topic, active]) => active && topic !== "greeting") ||
+    /(su kien|event|concert|nhac|festival|am nhac|ca si|nghe si|ve|dien|show|lich)/.test(source);
+  return { ...topics, isDomainRelated };
 }
 
-export const findArtists = (text) => {
+export function findCity(text) {
   const source = compact(text);
-  if (!source) return [];
-  const found = [];
-  for (const [canonical, aliases] of ARTIST_ALIASES.entries()) {
-    const matched = [...aliases]
-      .sort((a, b) => b.length - a.length)
-      .some((alias) => hasWord(source, escapeRegex(alias)));
-    if (matched) found.push(canonical);
-  }
-  return found;
-};
-
-// "Ca sĩ này có show gì?" → lấy nghệ sĩ đã nhắc ở lượt trước (do frontend gửi history).
-export const resolveArtists = (message, history = []) => {
-  const direct = findArtists(message);
-  if (direct.length > 0) return direct;
-  if (!REFERRAL_PATTERN.test(compact(message))) return [];
-  for (const item of [...history].reverse()) {
-    if (item?.artist) return [item.artist];
-    const fromText = findArtists(item?.text || "");
-    if (fromText.length > 0) return fromText;
-  }
-  return [];
-};
-
-const findCity = (text) => {
-  const source = compact(text);
-  for (const [id, pattern] of CITY_PATTERNS) {
-    if (hasWord(source, pattern)) return id;
-  }
+  for (const [id, pattern] of CITY_PATTERNS) if (hasWord(source, pattern)) return id;
   return null;
-};
-
-const findCategory = (text) => {
+}
+export function findCategory(text) {
   const source = compact(text);
-  for (const [id, pattern] of CATEGORY_PATTERNS) {
-    if (hasWord(source, pattern)) return id;
-  }
+  for (const [id, pattern] of CATEGORY_PATTERNS) if (hasWord(source, pattern)) return id;
   return null;
-};
-
-const findBudget = (text) => {
+}
+export function findBudget(text) {
   const source = compact(text).replace(/\s+/g, "");
   const million = source.match(/(\d+(?:\.\d+)?)(trieu|tr)/);
   if (million) return Math.round(Number(million[1]) * 1000000);
   const thousand = source.match(/(\d+)k/);
   if (thousand) return Number(thousand[1]) * 1000;
-  const plain = source.match(/(\d{4,})/);
+  const plain = source.match(/(\d{5,})/); // tránh bắt nhầm giờ/ngày
   return plain ? Number(plain[1]) : null;
-};
+}
 
-const findTopics = (text) => {
-  const source = compact(text);
-  const topics = {};
-  for (const [topic, pattern] of Object.entries(TOPIC_PATTERNS)) {
-    topics[topic] = hasWord(source, pattern);
+export function extractArtistHints(text) {
+  const raw = String(text || "").trim();
+  if (!raw) return [];
+  const hints = [];
+  const m = raw.match(/(?:ca si|nghe si|show|lich dien|cua|co)\s+([A-Za-zÀ-ỹ0-9 .'-]{2,60})/i);
+  if (m) hints.push(m[1].trim());
+  const words = raw.split(/[\s,!?;:()]+/).filter(Boolean);
+  for (const w of words) {
+    const cw = compact(w);
+    if (
+      cw.length >= 3 &&
+      /[A-ZÀ-Ỹ]/.test(w[0]) &&
+      !/^(Co|Khong|O|Dau|May|Gio|Khi|Nao|Lich|Dien|Mua|Ve|Gia|Bao|Nhieu|Cho|Toi|Minh|Ban|Show|Su|Kien|Tai|Tp|Ho|Chi|Minh|Ha|Noi|Da|Nang|Can|Tho|Hai|Phong|Hue)$/i.test(w)
+    ) {
+      hints.push(w.replace(/[?.!,]+$/g, ""));
+    }
   }
-  const isDomainRelated =
-    Object.entries(topics).some(([topic, active]) => active && topic !== "greeting") ||
-    /(su kien|event|concert|nhac|festival|am nhac|ca si|nghe si|ve|dien|show)/.test(source);
-  return { ...topics, isDomainRelated };
-};
+  return [...new Set(hints.map((h) => h.trim()).filter((h) => compact(h).length >= 2))].slice(0, 4);
+}
 
-const weekendRange = (now) => {
-  const day = now.getDay();
-  const daysUntilSaturday = (6 - day + 7) % 7;
-  const saturday = new Date(now);
-  saturday.setDate(now.getDate() + daysUntilSaturday);
-  saturday.setHours(0, 0, 0, 0);
-  const sunday = new Date(saturday);
-  sunday.setDate(saturday.getDate() + 1);
-  sunday.setHours(23, 59, 59, 999);
-  return [saturday, sunday];
-};
-
-const matchesArtistFilter = (event, artists) => {
-  if (artists.length === 0) return true;
-  const haystack = compact(event.artist || "");
-  return artists.some((artist) => {
-    const needle = compact(artist);
-    return needle.length >= 2 && haystack.includes(needle);
-  });
-};
-
-const STOP_WORDS = new Set([
-  "may", "gio", "dau", "khi", "nao", "co", "khong", "su", "kien", "di", "ra", "lat",
-  "tim", "goi", "cho", "minh", "ban", "nhu", "the", "nao", "cua", "vao", "ngay", "thang",
-]);
-
-const scoreEvent = (event, query, slots) => {
-  let score = 0;
-  if (slots.artists.some((artist) => compact(event.artist || "").includes(compact(artist)))) score += 100;
-  if (slots.city && event.locationId === slots.city) score += 20;
-  if (slots.category && event.category === slots.category) score += 15;
-  if (slots.budget && event.priceFrom <= slots.budget) score += 10;
-  if (slots.weekendOnly) {
-    const [start, end] = weekendRange(slots.now);
-    const date = eventDateTime(event);
-    if (date >= start && date <= end) score += 15;
+export function resolveArtists(message, history = []) {
+  const direct = extractArtistHints(message);
+  if (direct.length > 0 && !REFERRAL_PATTERN.test(compact(message))) return direct;
+  if (REFERRAL_PATTERN.test(compact(message))) {
+    for (const item of [...history].reverse()) {
+      if (item?.artist) return [String(item.artist)];
+      const from = extractArtistHints(item?.text || "");
+      if (from.length > 0) return [from[0]];
+    }
   }
-  const haystack = compact(`${event.name} ${(event.tags || []).join(" ")} ${(event.description || []).join(" ")}`);
-  for (const token of compact(query).split(" ")) {
-    if (token.length >= 4 && !STOP_WORDS.has(token) && haystack.includes(token)) score += 1;
-  }
-  return score;
-};
+  return direct;
+}
 
-export function retrieve({ message, history = [], now = new Date() }) {
-  const artists = resolveArtists(message, history);
-  const topics = findTopics(message);
-  const slots = {
-    artists,
-    city: findCity(message),
-    category: findCategory(message),
-    budget: findBudget(message),
-    weekendOnly: /(cuoi tuan|weekend|thu 7|chu nhat)/.test(compact(message)),
-    askedArtist: /(ca si|nghe si|ban nhac|dan nhac)/.test(compact(message)),
-    now,
-  };
-
-  let pool = events.filter((event) => isUpcoming(event, now));
-  if (pool.length === 0) pool = [...events];
-
-  let matched = pool.filter(
-    (event) =>
-      matchesArtistFilter(event, artists) &&
-      (!slots.city || event.locationId === slots.city) &&
-      (!slots.category || event.category === slots.category) &&
-      (!slots.budget || event.priceFrom <= slots.budget),
-  );
-
-  // Nếu lọc quá chặt (ví dụ hỏi ca sĩ + thành phố khác) thì nới dần để vẫn trả lời đúng chủ đề ca sĩ.
-  if (matched.length === 0 && artists.length > 0) {
-    matched = pool.filter((event) => matchesArtistFilter(event, artists));
-  }
-  if (matched.length === 0 && slots.city) {
-    matched = pool.filter((event) => event.locationId === slots.city);
-  }
-
-  const ranked = matched
-    .map((event) => ({ event, score: scoreEvent(event, message, slots) }))
-    .sort((a, b) => b.score - a.score || eventDateTime(a.event) - eventDateTime(b.event))
-    .map((item) => item.event);
-
-  const limit = topics.schedule ? 5 : 3;
+export function eventToContext(event) {
+  const minPrice = (event.ticketTypes || []).reduce((m, t) => (m === null || Number(t.price) < m ? Number(t.price) : m), null);
+  const maxPrice = (event.ticketTypes || []).reduce((m, t) => (m === null || Number(t.price) > m ? Number(t.price) : m), null);
   return {
-    artists,
-    topics,
-    slots,
-    events: ranked.slice(0, limit),
-    allUpcomingCount: ranked.length,
+    id: event.slug || event.id,
+    title: event.title,
+    artist: event.organizer || "",
+    city: event.region?.name || "",
+    citySlug: event.region?.slug || "",
+    venue: event.location,
+    address: event.address,
+    category: event.category?.name || "",
+    categorySlug: event.category?.slug || "",
+    date: formatDate(event.startDate),
+    startTime: formatTime(event.startDate),
+    endTime: formatTime(event.endDate),
+    status: event.status,
+    priceFrom: minPrice ?? 0,
+    priceTo: maxPrice ?? 0,
+    ticketTypes: (event.ticketTypes || []).map((t) => ({ name: t.name, price: Number(t.price), available: Math.max(0, t.quantity - t.sold) })),
+    description: String(event.description || "").slice(0, 300),
   };
 }
 
-export const describeEvent = (event, { where = false, when = false, price = false, full = false } = {}) => {
-  const showWhere = where || full;
-  const showWhen = when || full;
-  const showPrice = price || full;
-  const parts = [event.name];
-  if (showWhen) parts.push(`${formatDate(event.date)}, ${event.time}${event.endTime ? `–${event.endTime}` : ""}`);
-  if (showWhere) {
-    parts.push(`tại ${event.venue}, ${locationName(event.locationId)}`);
-    if (event.address) parts.push(`(${event.address})`);
+export function scoreEvent(ctx, { message, artists, city, category, budget, topics }) {
+  let score = 0;
+  const hay = compact(`${ctx.title} ${ctx.artist} ${ctx.city} ${ctx.venue} ${ctx.category} ${ctx.description}`);
+  const msg = compact(message);
+  for (const a of artists) {
+    const ca = compact(a);
+    if (ca && (compact(ctx.artist).includes(ca) || compact(ctx.title).includes(ca) || hay.includes(ca))) score += 120;
   }
-  if (showPrice) parts.push(`giá vé từ ${formatPrice(event.priceFrom)}`);
-  return parts.join(" — ");
-};
-
-export const eventContext = (event) => ({
-  id: event.id,
-  title: event.name,
-  artist: event.artist,
-  date: formatDate(event.date),
-  startTime: event.time,
-  endTime: event.endTime || null,
-  venue: event.venue,
-  address: event.address,
-  city: locationName(event.locationId),
-  category: categoryName(event.category),
-  priceFrom: event.priceFrom,
-  priceTo: event.priceTo,
-  status: event.status,
-  tags: event.tags || [],
-});
-
-export { events as allEvents, formatPrice, formatDate, locationName, categoryName };
+  if (city && ctx.citySlug === city) score += 25;
+  if (category && ctx.categorySlug === category) score += 20;
+  if (budget && ctx.priceFrom > 0 && ctx.priceFrom <= budget) score += 15;
+  if (topics.schedule) score += 3;
+  for (const token of msg.split(" ").filter((t) => t.length >= 3)) {
+    if (hay.includes(token)) score += 2;
+  }
+  if (ctx.status === "PUBLISHED") score += 5;
+  return score;
+}

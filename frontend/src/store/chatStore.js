@@ -7,7 +7,7 @@ let messageId = 0;
 const welcomeMessage = {
   id: ++messageId,
   from: "bot",
-  text: "Chào bạn! Mình là trợ lý của Soundpass. Bạn muốn tìm sự kiện theo thành phố, thể loại hay mức giá nào?",
+  text: "Chào bạn! Mình là trợ lý Soundpass. Bạn muốn tìm sự kiện theo thành phố, thể loại hay mức giá nào?",
   eventIds: [],
 };
 
@@ -43,7 +43,7 @@ export const useChatStore = create((set, get) => ({
       try {
         reply = await askChatbot(text, history);
       } catch (apiError) {
-        // Backend chưa chạy thì vẫn dùng fallback local để demo không bị chết.
+        // Backend chưa chạy thì dùng fallback local để demo không bị chặn.
         console.warn("[chatbot] API unavailable, dùng fallback local:", apiError.message);
         reply = { ...getChatbotReply(text), mode: "fallback" };
       }

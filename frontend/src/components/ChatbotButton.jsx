@@ -11,7 +11,7 @@ export default function ChatbotButton() {
     <button
       type="button"
       onClick={toggle}
-      className="fixed bottom-20 right-4 z-40 inline-flex items-center gap-2 rounded-full bg-ink-900 py-2.5 pl-2.5 pr-3.5 text-white shadow-pop transition hover:bg-ink-800 sm:bottom-6 sm:right-6 sm:py-3 sm:pl-3 sm:pr-4"
+      className="fixed bottom-20 right-4 z-40 inline-flex items-center gap-2 rounded-full bg-ink-900 py-2.5 pl-2.5 pr-3.5 text-white shadow-pop transition hover:-translate-y-0.5 hover:bg-ink-800 sm:bottom-6 sm:right-6 sm:py-3 sm:pl-3 sm:pr-4"
       aria-label="Mở trợ lý AI"
     >
       <span className="relative grid h-7 w-7 place-items-center rounded-full bg-accent">

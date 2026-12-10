@@ -19,9 +19,8 @@ export default function ChatbotPage() {
           Hỏi trợ lý để tìm sự kiện nhanh hơn
         </h1>
         <p className="mt-2 max-w-2xl text-[13px] leading-6 text-muted">
-          Trợ lý dùng RAG: truy xuất dữ liệu sự kiện thật (ca sĩ, ngày diễn, giờ diễn, địa điểm, giá
-          vé) rồi trả lời đúng ý bạn hỏi, kể cả câu gộp “ca sĩ này diễn ở đâu và mấy giờ”. Câu trả
-          lời luôn bám nguồn dữ liệu Soundpass; bạn vẫn nên kiểm tra trang chi tiết trước khi thanh toán.
+          Trợ lý dùng kiểu RAG: hệ thống truy xuất dữ liệu sự kiện thật (nghệ sĩ, ngày diễn, giờ diễn, địa điểm, giá vé) rồi trả lời đúng theo dữ liệu đó.
+          Câu trả lời luôn bám nguồn dữ liệu Soundpass; bạn vẫn nên kiểm tra trang chi tiết trước khi thanh toán.
         </p>
       </div>
 
@@ -59,12 +58,11 @@ export default function ChatbotPage() {
             <ul className="mt-2 list-inside list-disc space-y-1">
               <li>Gợi ý sự kiện theo khu vực và ngân sách.</li>
               <li>Tìm đêm nhạc cuối tuần.</li>
-              <li> Cho biết giá vé, địa điểm, thời gian.</li>
+              <li>Cho biết giá vé, địa điểm, thời gian.</li>
               <li>Hướng dẫn quy trình đặt và hủy vé.</li>
             </ul>
             <p className="mt-3 border-t border-line pt-3 text-[11px] text-muted-2">
-              Trợ lý không thay thế được thông tin từ ban tổ chức. Luôn kiểm tra trang chi tiết
-              sự kiện trước khi thanh toán.
+              Trợ lý không thay thế thông tin từ ban tổ chức. Luôn kiểm tra trang chi tiết sự kiện trước khi thanh toán.
             </p>
           </div>
 
