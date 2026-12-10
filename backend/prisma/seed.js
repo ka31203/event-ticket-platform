@@ -117,7 +117,8 @@ async function main() {
       const quantity = Math.max(type.total, (type.sold || 0) + 50);
       await prisma.ticketType.upsert({
         where: { id: ticketTypeId },
-        update: { name: type.name, description: type.note || null, price: type.price, quantity, status: "ACTIVE" },
+        // Seed defaults only when missing; Render runs this on every start and must not reset admin-edited tickets.
+        update: {},
         create: { id: ticketTypeId, eventId: savedEvent.id, name: type.name, description: type.note || null, price: type.price, quantity, sold: type.sold, status: "ACTIVE" },
       });
     }
