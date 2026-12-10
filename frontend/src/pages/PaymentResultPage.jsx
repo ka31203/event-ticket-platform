@@ -91,12 +91,12 @@ export default function PaymentResultPage() {
               : `Trang tự cập nhật khi máy chủ xác nhận giao dịch từ ${paymentMethod}.`}
         </p>
         {paid && ticketCodes.length > 0 && (
-          <section id="paid-ticket-qr" className="mt-6 rounded-xl border border-line bg-white p-4 text-left sm:p-5">
+          <section id="paid-ticket-qr" className="mx-auto mt-6 w-full max-w-xl rounded-xl border border-line bg-white p-4 text-left sm:p-5">
             <div className="mb-4 text-center">
               <h2 className="text-base font-bold text-ink-900">QR vé của đơn này</h2>
               <p className="mt-1 text-[12px] text-muted">Mỗi mã QR tương ứng với một vé trong đơn.</p>
             </div>
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid justify-items-center gap-4 sm:grid-cols-2">
               {ticketCodes.map((code, index) => (
                 <div key={code} className="flex flex-col items-center rounded-lg border border-line bg-paper/50 p-3">
                   <p className="mb-2 text-[12px] font-semibold text-ink-900">Vé {index + 1}/{ticketCodes.length}</p>
