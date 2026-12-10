@@ -226,17 +226,9 @@ export default function EventsPage() {
               actionLabel="Thử lại"
               onAction={() => setReloadKey((key) => key + 1)}
             />
-          ) : !loading && result.length === 0 ? (
-            <EmptyState
-              icon={CalendarDays}
-              title="Không tìm thấy sự kiện phù hợp"
-              description="Thử bỏ bớt một vài bộ lọc hoặc tìm với từ khóa khác."
-              actionLabel="Xóa bộ lọc"
-              onAction={resetAll}
-            />
-          ) : (
+          ) : loading || result.length > 0 ? (
             <EventGrid events={pageItems} loading={loading} />
-          )}
+          ) : null}
 
           {!loading && totalPages > 1 && (
             <div className="mt-7">
