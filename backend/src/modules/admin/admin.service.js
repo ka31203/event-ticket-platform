@@ -161,6 +161,7 @@ export async function listOrders({ query = "", status = "all" } = {}) {
       method: order.payment?.method || "—",
       transactionCode: order.payment?.transactionCode || "",
       receiptEmailStatus: order.receiptEmailStatus || null,
+      receiptEmailError: order.receiptEmailError || null,
       createdAt: order.createdAt,
     };
   });

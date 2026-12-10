@@ -176,6 +176,7 @@ model Order {
   customerEmail String?
   receiptEmailSentAt DateTime?
   receiptEmailStatus String?
+  receiptEmailError  String?
   totalAmount   Decimal       @db.Decimal(12, 2)
   status        OrderStatus   @default(PENDING)
   paymentStatus PaymentStatus @default(PENDING)

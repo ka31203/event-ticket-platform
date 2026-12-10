@@ -163,6 +163,7 @@ export default function AdminOrdersPage() {
             <div>
               <dt className="text-muted">Biên nhận email</dt>
               <dd className="mt-0.5 font-semibold text-ink-900">{receiptStatusLabel(detail.receiptEmailStatus)}</dd>
+              {detail.receiptEmailError ? <dd className="mt-1 text-[11px] text-danger">{detail.receiptEmailError}</dd> : null}
             </div>
             <div>
               <dt className="text-muted">Trạng thái</dt>

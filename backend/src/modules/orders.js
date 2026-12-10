@@ -28,8 +28,30 @@ const escapeHtml = (value) => String(value ?? "").replace(/[&<>\"']/g, (characte
   "'": "&#39;",
 })[character]);
 
-async function sendPaymentSuccessEmail(orderId) {
+const safeReceiptError = (value) => String(value || "Unknown email error")
+  .replace(/[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}/g, "[email]")
+  .replace(/re_[A-Za-z0-9]+/g, "[redacted]")
+  .replace(/\s+/g, " ")
+  .trim()
+  .slice(0, 400);
+
+async function recordReceiptEmailFailure(orderId, message) {
+  await prisma.order.update({
+    where: { id: orderId },
+    data: { receiptEmailStatus: "FAILED", receiptEmailError: safeReceiptError(message) },
+  }).catch((error) => console.error("Could not save receipt email failure status:", error?.code || "unknown"));
+}
+
+async function sendPaymentSuccessEmail(orderId, { alreadyClaimed = false } = {}) {
   try {
+    if (!alreadyClaimed) {
+      const claim = await prisma.order.updateMany({
+        where: { id: orderId, paymentStatus: "PAID", receiptEmailStatus: null },
+        data: { receiptEmailStatus: "PENDING", receiptEmailError: null },
+      });
+      if (!claim.count) return false;
+    }
+
     const order = await prisma.order.findUnique({
       where: { id: orderId },
       include: {
@@ -44,10 +66,9 @@ async function sendPaymentSuccessEmail(orderId) {
 
     const to = order.customerEmail || order.user?.email;
     if (!to) {
-      await prisma.order.update({ where: { id: orderId }, data: { receiptEmailStatus: "FAILED" } });
+      await recordReceiptEmailFailure(orderId, "No customer email address is saved on the order.");
       return false;
     }
-    await prisma.order.update({ where: { id: orderId }, data: { receiptEmailStatus: "PENDING" } });
     const name = order.customerName || order.user?.name || "bạn";
     const total = formatVnd(order.totalAmount);
     const method = order.payment?.method === "MBBANK" ? "MB Bank (SePay)" : "MoMo";
@@ -91,19 +112,22 @@ async function sendPaymentSuccessEmail(orderId) {
         <p style="color:#7a838c;font-size:12px;margin-top:20px">Email tự động từ SoundPass.${env.SUPPORT_EMAIL ? ` Cần hỗ trợ? Trả lời email này hoặc liên hệ ${escapeHtml(env.SUPPORT_EMAIL)}.` : ""}</p>
       </div>`;
 
-    if (env.RESEND_API_KEY) {
+    const resendApiKey = env.RESEND_API_KEY || env.RESEND_API_BLAI;
+    if (resendApiKey) {
       const response = await fetch("https://api.resend.com/emails", {
         method: "POST",
-        headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, "Content-Type": "application/json" },
+        headers: { Authorization: `Bearer ${resendApiKey}`, "Content-Type": "application/json" },
         body: JSON.stringify({ from: env.MAIL_FROM || "Soundpass <onboarding@resend.dev>", to: [to], reply_to: env.SUPPORT_EMAIL || undefined, subject, html, text }),
         signal: AbortSignal.timeout(10000),
       });
       if (!response.ok) {
-        console.error("Payment success email (Resend) failed:", response.status, await response.text().catch(() => ""));
-        await prisma.order.update({ where: { id: orderId }, data: { receiptEmailStatus: "FAILED" } });
+        const responseBody = await response.json().catch(() => ({}));
+        const errorMessage = `Resend HTTP ${response.status}${responseBody.name ? ` (${responseBody.name})` : ""}${responseBody.message ? `: ${responseBody.message}` : ""}`;
+        console.error("Payment success email (Resend) failed:", response.status, responseBody.name || "provider_error");
+        await recordReceiptEmailFailure(orderId, errorMessage);
         return false;
       }
-      await prisma.order.update({ where: { id: orderId }, data: { receiptEmailSentAt: new Date(), receiptEmailStatus: "SENT" } });
+      await prisma.order.update({ where: { id: orderId }, data: { receiptEmailSentAt: new Date(), receiptEmailStatus: "SENT", receiptEmailError: null } });
       return true;
     }
 
@@ -118,15 +142,15 @@ async function sendPaymentSuccessEmail(orderId) {
         socketTimeout: 15000,
       });
       await transport.sendMail({ from: env.MAIL_FROM || `Soundpass <${env.SMTP_USER}>`, to, replyTo: env.SUPPORT_EMAIL || undefined, subject, html, text });
-      await prisma.order.update({ where: { id: orderId }, data: { receiptEmailSentAt: new Date(), receiptEmailStatus: "SENT" } });
+      await prisma.order.update({ where: { id: orderId }, data: { receiptEmailSentAt: new Date(), receiptEmailStatus: "SENT", receiptEmailError: null } });
       return true;
     }
     console.warn("Payment success email not sent: no email provider is configured.");
-    await prisma.order.update({ where: { id: orderId }, data: { receiptEmailStatus: "FAILED" } });
+    await recordReceiptEmailFailure(orderId, "No email provider configured. Set RESEND_API_KEY or SMTP_USER and SMTP_PASS.");
     return false;
   } catch (error) {
-    console.error("Payment success email failed:", error);
-    await prisma.order.update({ where: { id: orderId }, data: { receiptEmailStatus: "FAILED" } }).catch(() => {});
+    console.error("Payment success email failed:", error?.code || error?.name || "unknown");
+    await recordReceiptEmailFailure(orderId, `${error?.code || error?.name || "Email error"}: ${error?.message || "provider request failed"}`);
     return false;
   }
 }
@@ -336,6 +360,37 @@ router.get("/:orderCode", authenticate, asyncHandler(async (req, res) => {
     return send(res, changed.paymentStatus === "PAID" ? issuedBooking(changed, req.user.email) : publicOrder(changed, req.user.email));
   }
   send(res, order.paymentStatus === "PAID" ? issuedBooking(order, req.user.email) : publicOrder(order, req.user.email));
+}));
+
+router.post("/:orderCode/resend-receipt", authenticate, asyncHandler(async (req, res) => {
+  const order = await prisma.order.findFirst({
+    where: { orderCode: req.params.orderCode, userId: req.user.id },
+    select: { id: true, paymentStatus: true, receiptEmailStatus: true, customerEmail: true },
+  });
+  if (!order) throw new AppError("Không tìm thấy đơn hàng.", 404);
+  if (order.paymentStatus !== "PAID") throw new AppError("Chỉ gửi lại biên nhận cho đơn đã thanh toán.", 409);
+  if (order.receiptEmailStatus === "SENT") {
+    return send(res, { receiptEmailStatus: "SENT", customerEmail: order.customerEmail || req.user.email });
+  }
+  if (order.receiptEmailStatus !== "FAILED") {
+    throw new AppError("Đơn chưa ghi nhận email lỗi hoặc email đang được gửi.", 409);
+  }
+
+  const claim = await prisma.order.updateMany({
+    where: { id: order.id, paymentStatus: "PAID", receiptEmailStatus: "FAILED" },
+    data: { receiptEmailStatus: "PENDING", receiptEmailError: null },
+  });
+  if (!claim.count) throw new AppError("Email đang được gửi hoặc đã được gửi rồi.", 409);
+
+  await sendPaymentSuccessEmail(order.id, { alreadyClaimed: true });
+  const updated = await prisma.order.findUnique({
+    where: { id: order.id },
+    select: { receiptEmailStatus: true, customerEmail: true },
+  });
+  return send(res, {
+    receiptEmailStatus: updated.receiptEmailStatus,
+    customerEmail: updated.customerEmail || req.user.email,
+  });
 }));
 
 router.post("/momo/ipn", asyncHandler(async (req, res) => {

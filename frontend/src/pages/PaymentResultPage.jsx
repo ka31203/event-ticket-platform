@@ -13,6 +13,8 @@ export default function PaymentResultPage() {
   const token = useAuthStore((state) => state.token);
   const [order, setOrder] = useState(null);
   const [error, setError] = useState("");
+  const [resendingReceipt, setResendingReceipt] = useState(false);
+  const [receiptRetryError, setReceiptRetryError] = useState("");
 
   useEffect(() => {
     if (!orderCode || !token) return undefined;
@@ -54,6 +56,24 @@ export default function PaymentResultPage() {
       : order.receiptEmailStatus === "FAILED"
         ? `Chưa gửi được email tới ${order.customerEmail || "email nhận đơn"}. Hãy lưu mã đơn bên dưới để bộ phận hỗ trợ tra cứu.`
         : `Lưu mã đơn bên dưới để tra cứu; kiểm tra hộp thư rác nếu bạn chưa nhận được biên nhận.`;
+  const resendReceipt = async () => {
+    if (resendingReceipt) return;
+    setResendingReceipt(true);
+    setReceiptRetryError("");
+    try {
+      const response = await api.post(`/orders/${encodeURIComponent(orderCode)}/resend-receipt`);
+      const result = response.data?.data || response.data;
+      setOrder((current) => ({ ...current, ...result }));
+      if (result.receiptEmailStatus === "FAILED") {
+        setReceiptRetryError("Gửi lại chưa thành công. Vui lòng thử lại sau hoặc liên hệ hỗ trợ cùng mã đơn.");
+      }
+    } catch (requestError) {
+      setReceiptRetryError(requestError.response?.data?.message || "Không gửi lại được biên nhận. Vui lòng thử lại sau.");
+    } finally {
+      setResendingReceipt(false);
+    }
+  };
+
   return (
     <div className="container-page max-w-2xl py-9 sm:py-12">
       <div className="mb-7 flex justify-center"><Stepper current={paid ? 2 : 1} /></div>
@@ -69,6 +89,14 @@ export default function PaymentResultPage() {
               ? "Giao dịch bị từ chối hoặc đã hết hạn. Chỗ giữ vé đã được giải phóng."
               : `Trang tự cập nhật khi máy chủ xác nhận giao dịch từ ${paymentMethod}.`}
         </p>
+        {paid && order.receiptEmailStatus === "FAILED" && (
+          <div className="mt-4">
+            <button type="button" onClick={resendReceipt} disabled={resendingReceipt} className="btn btn-secondary btn-sm">
+              {resendingReceipt ? "Đang gửi lại..." : "Gửi lại biên nhận email"}
+            </button>
+            {receiptRetryError && <p className="mt-2 text-[12px] text-danger">{receiptRetryError}</p>}
+          </div>
+        )}
         <div className="mx-auto mt-5 max-w-sm rounded-lg bg-paper px-4 py-3 text-left text-[13px]">
           <div className="flex justify-between gap-3"><span className="text-muted">Mã đơn</span><strong className="font-mono">{order.orderCode}</strong></div>
           <div className="mt-2 flex justify-between gap-3"><span className="text-muted">Sự kiện</span><strong className="text-right">{order.event?.title || "Sự kiện"}</strong></div>

@@ -26,6 +26,7 @@ const envSchema = z.object({
   MBANK_ACCOUNT_NUMBER: z.string().trim().optional(),
   MBANK_ACCOUNT_NAME: z.string().trim().optional(),
   RESEND_API_KEY: z.string().trim().optional(),
+  RESEND_API_BLAI: z.string().trim().optional(),
   SMTP_HOST: z.string().trim().optional(),
   SMTP_PORT: z.coerce.number().int().positive().optional(),
   SMTP_USER: z.string().trim().optional(),
