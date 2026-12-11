@@ -147,8 +147,12 @@ export const downloadTicketFile = async (booking, event) => {
     context.fillText("Mã QR chưa được cấp cho đơn vé này.", 92, 700);
   }
 
-  const blob = await new Promise((resolve, reject) => canvas.toBlob((result) => result ? resolve(result) : reject(new Error("Could not create ticket image")), "image/png"));
-  if (blob.type !== "image/png" || blob.size < 1000) throw new Error(`PNG không hợp lệ (${blob.type || "không rõ định dạng"}, ${blob.size} byte)`);
+  const dataUrl = canvas.toDataURL("image/png");
+  if (!dataUrl.startsWith("data:image/png;base64,")) throw new Error("Trình duyệt không mã hóa canvas thành PNG");
+  const binary = atob(dataUrl.slice("data:image/png;base64,".length));
+  const bytes = Uint8Array.from(binary, (character) => character.charCodeAt(0));
+  const blob = new Blob([bytes], { type: "image/png" });
+  if (blob.size < 1000) throw new Error(`PNG rỗng hoặc không hợp lệ (${blob.size} byte)`);
   const signature = new Uint8Array(await blob.slice(0, 8).arrayBuffer());
   if (signature.join(",") !== "137,80,78,71,13,10,26,10") throw new Error("Dữ liệu ảnh không có chữ ký PNG hợp lệ");
   const saveHandle = await saveHandlePromise;
@@ -160,15 +164,13 @@ export const downloadTicketFile = async (booking, event) => {
     return;
   }
 
-  const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
-  link.href = url;
+  link.href = dataUrl;
   link.download = fileName;
   link.style.display = "none";
   document.body.appendChild(link);
   link.click();
   link.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 };
 
 function wrapCanvasText(context, text, maxWidth, maxLines = 2) {
