@@ -33,7 +33,8 @@ export const downloadTicketFile = async (booking, event) => {
 
   const ticketCodes = booking.ticketCodes?.length ? booking.ticketCodes : [booking.qrValue].filter(Boolean);
   const qrImages = await Promise.all(ticketCodes.map(async (code) => {
-    const svg = renderToStaticMarkup(<QRCodeSVG value={code} size={220} level="Q" marginSize={2} bgColor="#ffffff" fgColor="#101a26" />);
+    const svg = renderToStaticMarkup(<QRCodeSVG value={code} size={220} level="Q" marginSize={2} bgColor="#ffffff" fgColor="#101a26" />)
+      .replace("<svg ", '<svg xmlns="http://www.w3.org/2000/svg" ');
     const url = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml;charset=utf-8" }));
     try {
       return await loadImage(url);
