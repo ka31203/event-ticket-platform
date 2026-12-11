@@ -1,31 +1,179 @@
 ﻿import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowUpRight, Clock3, Download, MapPin, QrCode, XCircle } from "lucide-react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { QRCodeSVG } from "qrcode.react";
 import { formatLongDate, formatTime, formatVnd } from "../utils/format.js";
 import { eventLocationName } from "../utils/events.js";
 import { isBookingPaid } from "../utils/bookings.js";
 import StatusBadge from "./StatusBadge.jsx";
 import QRCodeTicket from "./QRCodeTicket.jsx";
 
-export const downloadTicketFile = (booking, event) => {
+const loadImage = (src) => new Promise((resolve, reject) => {
+  const image = new Image();
+  image.onload = () => resolve(image);
+  image.onerror = reject;
+  image.src = src;
+});
+
+export const downloadTicketFile = async (booking, event) => {
   if (!isBookingPaid(booking)) return;
-  const content = [
-    "SOUNDPASS — VÉ ĐIỆN TỬ", "--------------------------------",
-    `Mã đặt vé: ${booking.id}`, `Sự kiện: ${event.name}`,
-    `Thời gian: ${formatTime(event.time)} · ${formatLongDate(event.date)}`,
-    `Địa điểm: ${event.venue}, ${eventLocationName(event)}`, `Khu vực: ${booking.zoneName}`,
-    booking.seats?.length > 0 ? `Ghế: ${booking.seats.join(", ")}` : `Số lượng: ${booking.quantity} vé`,
-    `Tổng tiền: ${formatVnd(booking.total)}`, `Phương thức: ${booking.paymentMethod}`, "",
-    "Xuất trình mã QR trong ứng dụng khi soát vé.", "Mỗi mã chỉ sử dụng một lần.",
-  ].join("\n");
-  const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
+  await document.fonts?.ready;
+
+  const ticketCodes = booking.ticketCodes?.length ? booking.ticketCodes : [booking.qrValue].filter(Boolean);
+  const qrImages = await Promise.all(ticketCodes.map(async (code) => {
+    const svg = renderToStaticMarkup(<QRCodeSVG value={code} size={220} level="Q" marginSize={2} bgColor="#ffffff" fgColor="#101a26" />);
+    const url = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml;charset=utf-8" }));
+    try {
+      return await loadImage(url);
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  }));
+
+  const width = 1200;
+  const qrSectionHeight = qrImages.length ? Math.ceil(qrImages.length / 3) * 300 + 100 : 0;
+  const height = 690 + qrSectionHeight;
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("Canvas is not available");
+
+  context.fillStyle = "#f5f2eb";
+  context.fillRect(0, 0, width, height);
+  context.fillStyle = "#142130";
+  context.beginPath();
+  context.roundRect(36, 36, width - 72, height - 72, 30);
+  context.fill();
+
+  const headerGradient = context.createLinearGradient(40, 40, width - 40, 350);
+  headerGradient.addColorStop(0, "#101a26");
+  headerGradient.addColorStop(1, "#263b4d");
+  context.fillStyle = headerGradient;
+  context.beginPath();
+  context.roundRect(40, 40, width - 80, 330, [26, 26, 0, 0]);
+  context.fill();
+  context.fillStyle = "#e87555";
+  context.fillRect(40, 40, 9, 330);
+  context.fillStyle = "#f29a78";
+  context.font = '700 22px "DM Sans", Arial, sans-serif';
+  context.letterSpacing = "5px";
+  context.fillText("SOUNDPASS  /  LIVE MUSIC", 92, 105);
+  context.letterSpacing = "0px";
+  context.fillStyle = "#ffffff";
+  context.font = '800 50px "Manrope", Arial, sans-serif';
+  const eventName = event.name || "Sự kiện âm nhạc";
+  const titleLines = wrapCanvasText(context, eventName, 870, 2);
+  titleLines.forEach((line, index) => context.fillText(line, 92, 185 + index * 62));
+
+  context.fillStyle = "rgba(255,255,255,.68)";
+  context.font = '500 24px "DM Sans", Arial, sans-serif';
+  context.fillText(`${formatLongDate(event.date)}  ·  ${formatTime(event.time)}`, 94, 315);
+  context.fillStyle = "#f29a78";
+  context.beginPath();
+  context.roundRect(width - 302, 77, 202, 49, 24);
+  context.fill();
+  context.fillStyle = "#182430";
+  context.font = '700 18px "DM Sans", Arial, sans-serif';
+  context.textAlign = "center";
+  context.fillText("ĐÃ THANH TOÁN", width - 201, 108);
+  context.textAlign = "left";
+
+  context.fillStyle = "#fffdf9";
+  context.fillRect(40, 370, width - 80, 280);
+  context.fillStyle = "#667078";
+  context.font = '700 16px "DM Sans", Arial, sans-serif';
+  context.letterSpacing = "2px";
+  context.fillText("THÔNG TIN ĐẶT VÉ", 92, 425);
+  context.letterSpacing = "0px";
+  drawTicketDetail(context, "ĐỊA ĐIỂM", `${event.venue || ""}${eventLocationName(event) ? `, ${eventLocationName(event)}` : ""}`, 92, 480, 760);
+  drawTicketDetail(context, booking.seats?.length ? "VỊ TRÍ GHẾ" : "KHU VỰC / SỐ LƯỢNG", booking.seats?.length ? booking.seats.join(", ") : `${booking.zoneName || "Vé thường"} · ${booking.quantity || 1} vé`, 92, 558, 760);
+  context.fillStyle = "#7d858a";
+  context.font = '500 16px "DM Sans", Arial, sans-serif';
+  context.fillText(`MÃ ĐƠN  ${booking.id}`, 92, 615);
+  context.textAlign = "right";
+  context.fillStyle = "#72797d";
+  context.font = '500 17px "DM Sans", Arial, sans-serif';
+  context.fillText("TỔNG THANH TOÁN", width - 94, 480);
+  context.fillStyle = "#192733";
+  context.font = '800 32px "Manrope", Arial, sans-serif';
+  context.fillText(formatVnd(booking.total), width - 94, 525);
+  context.textAlign = "left";
+
+  if (qrImages.length) {
+    context.fillStyle = "#f5f2eb";
+    context.fillRect(40, 650, width - 80, height - 690);
+    context.fillStyle = "#26333d";
+    context.font = '700 19px "DM Sans", Arial, sans-serif';
+    context.fillText("MÃ QR VÀO CỔNG", 92, 697);
+    context.fillStyle = "#81878a";
+    context.font = '400 15px "DM Sans", Arial, sans-serif';
+    context.fillText("Mỗi mã chỉ sử dụng một lần. Giữ kín mã vé của bạn.", 92, 724);
+    qrImages.forEach((image, index) => {
+      const column = index % 3;
+      const row = Math.floor(index / 3);
+      const x = 92 + column * 330;
+      const y = 754 + row * 300;
+      context.fillStyle = "#ffffff";
+      context.beginPath();
+      context.roundRect(x, y, 280, 270, 18);
+      context.fill();
+      context.fillStyle = "#737b80";
+      context.font = '700 14px "DM Sans", Arial, sans-serif';
+      context.textAlign = "center";
+      context.fillText(`VÉ ${index + 1} / ${qrImages.length}`, x + 140, y + 29);
+      context.drawImage(image, x + 58, y + 38, 164, 164);
+      context.fillStyle = "#737b80";
+      context.font = '500 12px "DM Sans", Arial, sans-serif';
+      context.fillText(booking.ticketCodes?.[index] || booking.id, x + 140, y + 235, 250);
+      context.textAlign = "left";
+    });
+  } else {
+    context.fillStyle = "#f7e8df";
+    context.font = '600 16px "DM Sans", Arial, sans-serif';
+    context.fillText("Mã QR chưa được cấp cho đơn vé này.", 92, 700);
+  }
+
+  const blob = await new Promise((resolve, reject) => canvas.toBlob((result) => result ? resolve(result) : reject(new Error("Could not create ticket image")), "image/png"));
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
-  link.download = `soundpass-${booking.id}.txt`;
+  link.download = `soundpass-ve-${booking.id}.png`;
   link.click();
-  URL.revokeObjectURL(url);
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 };
+
+function wrapCanvasText(context, text, maxWidth, maxLines = 2) {
+  const words = String(text).split(/\s+/);
+  const lines = [];
+  let line = "";
+  words.forEach((word) => {
+    const candidate = line ? `${line} ${word}` : word;
+    if (line && context.measureText(candidate).width > maxWidth) {
+      lines.push(line);
+      line = word;
+    } else line = candidate;
+  });
+  if (line) lines.push(line);
+  if (lines.length > maxLines) {
+    lines.length = maxLines;
+    let last = lines[maxLines - 1];
+    while (last && context.measureText(`${last}…`).width > maxWidth) last = last.slice(0, -1);
+    lines[maxLines - 1] = `${last.trimEnd()}…`;
+  }
+  return lines;
+}
+
+function drawTicketDetail(context, label, value, x, y, maxWidth) {
+  context.fillStyle = "#899095";
+  context.font = '700 13px "DM Sans", Arial, sans-serif';
+  context.fillText(label, x, y);
+  context.fillStyle = "#26333d";
+  context.font = '600 20px "DM Sans", Arial, sans-serif';
+  const lines = wrapCanvasText(context, value || "—", maxWidth, 1);
+  context.fillText(lines[0] || "—", x, y + 29);
+}
 
 function Info({ label, value, mono = false }) {
   return <div className="booking-info"><p>{label}</p><strong className={mono ? "font-mono" : ""}>{value || "—"}</strong></div>;
@@ -66,7 +214,7 @@ export default function BookingCard({ booking, event, onCancel, initialShowQr = 
       {paid && showQr && <div className="booking-card__qr-panel"><div className="booking-card__qr-copy"><span className="booking-card__qr-icon"><QrCode size={19} /></span><div><strong>Mã vé điện tử</strong><p>Mở mã QR khi đến cổng. Mỗi mã chỉ được sử dụng một lần.</p></div></div><div className="booking-card__qr-grid">{ticketCodes.map((code, index) => <div key={code} className="booking-card__qr"><span>VÉ {index + 1} / {ticketCodes.length}</span><QRCodeTicket value={code} size={144} /><code>{code}</code></div>)}</div></div>}
 
       <div className="booking-card__actions">
-        {paid ? <><button type="button" onClick={() => setShowQr((value) => !value)} className={`btn btn-sm ${showQr ? "btn-dark" : "btn-primary"}`}><QrCode size={15} />{showQr ? "Ẩn mã vé" : "Mở mã vé"}</button><button type="button" onClick={() => downloadTicketFile(booking, event)} className="btn btn-secondary btn-sm"><Download size={15} />Tải thông tin vé</button></> : <Link to={`/payment/pending?booking=${booking.id}`} className="btn btn-primary btn-sm"><Clock3 size={15} />Hoàn tất thanh toán</Link>}
+        {paid ? <><button type="button" onClick={() => setShowQr((value) => !value)} className={`btn btn-sm ${showQr ? "btn-dark" : "btn-primary"}`}><QrCode size={15} />{showQr ? "Ẩn mã vé" : "Mở mã vé"}</button><button type="button" onClick={() => downloadTicketFile(booking, event)} className="btn btn-secondary btn-sm"><Download size={15} />Tải vé dạng ảnh</button></> : <Link to={`/payment/pending?booking=${booking.id}`} className="btn btn-primary btn-sm"><Clock3 size={15} />Hoàn tất thanh toán</Link>}
         <Link to={`/events/${event.id}`} className="booking-card__details-link">Chi tiết sự kiện <ArrowUpRight size={14} /></Link>
         {canCancel && onCancel && <button type="button" onClick={() => onCancel(booking)} className="booking-card__cancel"><XCircle size={15} />Hủy vé</button>}
         {isPast && booking.status === "used" && <span className="booking-card__used">Vé đã sử dụng</span>}
