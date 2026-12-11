@@ -56,7 +56,7 @@ export default function Navbar() {
   };
 
   return (
-    <header className="sticky top-0 z-40 border-b border-white/10 bg-ink-950/95 backdrop-blur">
+    <header className="soundpass-navbar sticky top-0 z-40 border-b border-white/10 bg-ink-950/95 backdrop-blur">
       <div className="container-page flex h-16 items-center gap-5">
         <Brand />
 

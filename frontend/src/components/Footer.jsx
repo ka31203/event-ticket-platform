@@ -7,7 +7,7 @@ export default function Footer() {
   const user = useAppStore((state) => state.user);
 
   return (
-    <footer className="mt-auto border-t border-white/10 bg-ink-950 pb-24 text-white/70 md:pb-0">
+    <footer className="soundpass-footer mt-auto border-t border-white/10 bg-ink-950 pb-24 text-white/70 md:pb-0">
       <div className="container-page grid gap-8 py-10 sm:grid-cols-2 lg:grid-cols-4">
         <div>
           <Brand />

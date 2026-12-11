@@ -90,15 +90,15 @@ export default function AdminLayout() {
   };
 
   return (
-    <div className="min-h-screen bg-paper">
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col bg-ink-950 lg:flex">
+    <div className="admin-shell min-h-screen bg-paper">
+      <aside className="admin-sidebar fixed inset-y-0 left-0 z-30 hidden w-60 flex-col bg-ink-950 lg:flex">
         <SidebarContent />
       </aside>
 
       {mobileOpen && (
         <div className="fixed inset-0 z-50 lg:hidden">
           <div className="absolute inset-0 bg-ink-950/50" onClick={() => setMobileOpen(false)} />
-          <aside className="relative flex h-full w-64 flex-col bg-ink-950">
+          <aside className="admin-sidebar relative flex h-full w-64 flex-col bg-ink-950">
             <button
               type="button"
               onClick={() => setMobileOpen(false)}
@@ -113,7 +113,7 @@ export default function AdminLayout() {
       )}
 
       <div className="lg:pl-60">
-        <header className="sticky top-0 z-20 flex h-14 items-center gap-3 border-b border-line bg-white px-4 sm:px-6">
+        <header className="admin-topbar sticky top-0 z-20 flex h-14 items-center gap-3 border-b border-line bg-white px-4 sm:px-6">
           <button
             type="button"
             onClick={() => setMobileOpen(true)}

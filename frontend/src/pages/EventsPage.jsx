@@ -142,8 +142,8 @@ export default function EventsPage() {
     (filters.priceRange !== "all" ? 1 : 0);
 
   return (
-    <div className="container-page py-8 sm:py-10">
-      <div className="mb-6">
+    <div className="events-page container-page py-8 sm:py-10">
+      <div className="events-page__heading mb-6">
         <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-accent">Khám phá</p>
         <h1 className="mt-1.5 font-display text-2xl font-extrabold text-ink-900 sm:text-[30px]">
           Sự kiện âm nhạc

@@ -46,7 +46,7 @@ export default function HomePage() {
 
   return (
     <>
-      <section className="bg-ink-950 text-white">
+      <section className="soundpass-home-hero bg-ink-950 text-white">
         <div className="container-page grid gap-10 py-12 lg:grid-cols-[1.15fr_0.85fr] lg:items-center lg:py-16">
           <div>
             <p className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.18em] text-accent">
@@ -90,7 +90,7 @@ export default function HomePage() {
             </div>
           </div>
 
-          <aside className="card border-white/10 bg-white p-4 text-ink-900 shadow-none">
+          <aside className="soundpass-home-feature card border-white/10 bg-white p-4 text-ink-900 shadow-none">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-2">Đang diễn ra tại</p>
@@ -181,7 +181,7 @@ export default function HomePage() {
 
       <section className="pb-12">
         <div className="container-page">
-          <div className="grid gap-6 rounded-xl bg-ink-900 px-6 py-7 text-white md:grid-cols-[1fr_auto] md:items-center">
+          <div className="soundpass-assistant-promo grid gap-6 rounded-2xl bg-ink-900 px-6 py-7 text-white md:grid-cols-[1fr_auto] md:items-center">
             <div>
               <p className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.16em] text-accent">
                 <Sparkles size={13} />
