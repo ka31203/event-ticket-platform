@@ -1,11 +1,12 @@
 ﻿import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowUpRight, Clock3, Download, MapPin, QrCode, XCircle } from "lucide-react";
+import { ArrowUpRight, Clock3, Download, LoaderCircle, MapPin, QrCode, XCircle } from "lucide-react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { QRCodeSVG } from "qrcode.react";
 import { formatLongDate, formatTime, formatVnd } from "../utils/format.js";
 import { eventLocationName } from "../utils/events.js";
 import { isBookingPaid } from "../utils/bookings.js";
+import { useAppStore } from "../store/appStore.js";
 import StatusBadge from "./StatusBadge.jsx";
 import QRCodeTicket from "./QRCodeTicket.jsx";
 
@@ -18,6 +19,16 @@ const loadImage = (src) => new Promise((resolve, reject) => {
 
 export const downloadTicketFile = async (booking, event) => {
   if (!isBookingPaid(booking)) return;
+  const fileName = `soundpass-ve-${booking.id}.png`;
+  const saveHandlePromise = typeof window.showSaveFilePicker === "function"
+    ? window.showSaveFilePicker({
+      suggestedName: fileName,
+      types: [{ description: "Ảnh vé PNG", accept: { "image/png": [".png"] } }],
+    }).catch((error) => {
+      if (error.name === "AbortError") return "cancelled";
+      return null;
+    })
+    : Promise.resolve(null);
   await document.fonts?.ready;
 
   const ticketCodes = booking.ticketCodes?.length ? booking.ticketCodes : [booking.qrValue].filter(Boolean);
@@ -136,11 +147,23 @@ export const downloadTicketFile = async (booking, event) => {
   }
 
   const blob = await new Promise((resolve, reject) => canvas.toBlob((result) => result ? resolve(result) : reject(new Error("Could not create ticket image")), "image/png"));
+  const saveHandle = await saveHandlePromise;
+  if (saveHandle === "cancelled") return;
+  if (saveHandle) {
+    const writable = await saveHandle.createWritable();
+    await writable.write(blob);
+    await writable.close();
+    return;
+  }
+
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
-  link.download = `soundpass-ve-${booking.id}.png`;
+  link.download = fileName;
+  link.style.display = "none";
+  document.body.appendChild(link);
   link.click();
+  link.remove();
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 };
 
@@ -181,6 +204,8 @@ function Info({ label, value, mono = false }) {
 
 export default function BookingCard({ booking, event, onCancel, initialShowQr = false, highlighted = false, index = 0 }) {
   const [showQr, setShowQr] = useState(initialShowQr);
+  const [downloading, setDownloading] = useState(false);
+  const pushToast = useAppStore((state) => state.pushToast);
   useEffect(() => {
     if (highlighted) document.getElementById(`ticket-order-${booking.id}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
   }, [booking.id, highlighted]);
@@ -191,6 +216,19 @@ export default function BookingCard({ booking, event, onCancel, initialShowQr = 
   const ticketCodes = booking.ticketCodes || [booking.qrValue].filter(Boolean);
   const canCancel = ["pending", "confirmed"].includes(booking.status) && eventDate.getTime() - Date.now() > 48 * 60 * 60 * 1000;
   const isPast = eventDate < new Date() || booking.status === "used";
+  const DownloadIcon = downloading ? LoaderCircle : Download;
+  const handleDownload = async () => {
+    setDownloading(true);
+    try {
+      await downloadTicketFile(booking, event);
+    } catch (error) {
+      if (error?.name !== "AbortError") {
+        pushToast({ type: "error", title: "Chưa tải được ảnh vé", message: "Hãy thử lại hoặc cho phép trình duyệt tải tệp PNG xuống thiết bị." });
+      }
+    } finally {
+      setDownloading(false);
+    }
+  };
 
   return (
     <article id={`ticket-order-${booking.id}`} style={{ "--card-index": index }} className={`booking-card card scroll-mt-24 overflow-hidden ${highlighted ? "booking-card--highlighted" : ""}`}>
@@ -214,7 +252,7 @@ export default function BookingCard({ booking, event, onCancel, initialShowQr = 
       {paid && showQr && <div className="booking-card__qr-panel"><div className="booking-card__qr-copy"><span className="booking-card__qr-icon"><QrCode size={19} /></span><div><strong>Mã vé điện tử</strong><p>Mở mã QR khi đến cổng. Mỗi mã chỉ được sử dụng một lần.</p></div></div><div className="booking-card__qr-grid">{ticketCodes.map((code, index) => <div key={code} className="booking-card__qr"><span>VÉ {index + 1} / {ticketCodes.length}</span><QRCodeTicket value={code} size={144} /><code>{code}</code></div>)}</div></div>}
 
       <div className="booking-card__actions">
-        {paid ? <><button type="button" onClick={() => setShowQr((value) => !value)} className={`btn btn-sm ${showQr ? "btn-dark" : "btn-primary"}`}><QrCode size={15} />{showQr ? "Ẩn mã vé" : "Mở mã vé"}</button><button type="button" onClick={() => downloadTicketFile(booking, event)} className="btn btn-secondary btn-sm"><Download size={15} />Tải vé dạng ảnh</button></> : <Link to={`/payment/pending?booking=${booking.id}`} className="btn btn-primary btn-sm"><Clock3 size={15} />Hoàn tất thanh toán</Link>}
+        {paid ? <><button type="button" onClick={() => setShowQr((value) => !value)} className={`btn btn-sm ${showQr ? "btn-dark" : "btn-primary"}`}><QrCode size={15} />{showQr ? "Ẩn mã vé" : "Mở mã vé"}</button><button type="button" onClick={handleDownload} disabled={downloading} className="btn btn-secondary btn-sm"><DownloadIcon size={15} className={downloading ? "animate-spin" : ""} />{downloading ? "Đang tạo ảnh…" : "Tải vé dạng ảnh"}</button></> : <Link to={`/payment/pending?booking=${booking.id}`} className="btn btn-primary btn-sm"><Clock3 size={15} />Hoàn tất thanh toán</Link>}
         <Link to={`/events/${event.id}`} className="booking-card__details-link">Chi tiết sự kiện <ArrowUpRight size={14} /></Link>
         {canCancel && onCancel && <button type="button" onClick={() => onCancel(booking)} className="booking-card__cancel"><XCircle size={15} />Hủy vé</button>}
         {isPast && booking.status === "used" && <span className="booking-card__used">Vé đã sử dụng</span>}
