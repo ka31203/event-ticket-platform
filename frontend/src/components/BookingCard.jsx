@@ -56,7 +56,7 @@ export const downloadTicketFile = async (booking, event) => {
   context.fillRect(0, 0, width, height);
   context.fillStyle = "#142130";
   context.beginPath();
-  context.roundRect(36, 36, width - 72, height - 72, 30);
+  roundedRect(context, 36, 36, width - 72, height - 72, 30);
   context.fill();
 
   const headerGradient = context.createLinearGradient(40, 40, width - 40, 350);
@@ -64,7 +64,7 @@ export const downloadTicketFile = async (booking, event) => {
   headerGradient.addColorStop(1, "#263b4d");
   context.fillStyle = headerGradient;
   context.beginPath();
-  context.roundRect(40, 40, width - 80, 330, [26, 26, 0, 0]);
+  roundedRect(context, 40, 40, width - 80, 330, 26);
   context.fill();
   context.fillStyle = "#e87555";
   context.fillRect(40, 40, 9, 330);
@@ -84,7 +84,7 @@ export const downloadTicketFile = async (booking, event) => {
   context.fillText(`${formatLongDate(event.date)}  ·  ${formatTime(event.time)}`, 94, 315);
   context.fillStyle = "#f29a78";
   context.beginPath();
-  context.roundRect(width - 302, 77, 202, 49, 24);
+  roundedRect(context, width - 302, 77, 202, 49, 24);
   context.fill();
   context.fillStyle = "#182430";
   context.font = '700 18px "DM Sans", Arial, sans-serif';
@@ -129,7 +129,7 @@ export const downloadTicketFile = async (booking, event) => {
       const y = 754 + row * 300;
       context.fillStyle = "#ffffff";
       context.beginPath();
-      context.roundRect(x, y, 280, 270, 18);
+      roundedRect(context, x, y, 280, 270, 18);
       context.fill();
       context.fillStyle = "#737b80";
       context.font = '700 14px "DM Sans", Arial, sans-serif';
@@ -148,6 +148,9 @@ export const downloadTicketFile = async (booking, event) => {
   }
 
   const blob = await new Promise((resolve, reject) => canvas.toBlob((result) => result ? resolve(result) : reject(new Error("Could not create ticket image")), "image/png"));
+  if (blob.type !== "image/png" || blob.size < 1000) throw new Error(`PNG không hợp lệ (${blob.type || "không rõ định dạng"}, ${blob.size} byte)`);
+  const signature = new Uint8Array(await blob.slice(0, 8).arrayBuffer());
+  if (signature.join(",") !== "137,80,78,71,13,10,26,10") throw new Error("Dữ liệu ảnh không có chữ ký PNG hợp lệ");
   const saveHandle = await saveHandlePromise;
   if (saveHandle === "cancelled") return;
   if (saveHandle) {
@@ -189,6 +192,17 @@ function wrapCanvasText(context, text, maxWidth, maxLines = 2) {
   return lines;
 }
 
+function roundedRect(context, x, y, width, height, radius) {
+  const r = Math.min(radius, width / 2, height / 2);
+  context.beginPath();
+  context.moveTo(x + r, y);
+  context.arcTo(x + width, y, x + width, y + height, r);
+  context.arcTo(x + width, y + height, x, y + height, r);
+  context.arcTo(x, y + height, x, y, r);
+  context.arcTo(x, y, x + width, y, r);
+  context.closePath();
+}
+
 function drawTicketDetail(context, label, value, x, y, maxWidth) {
   context.fillStyle = "#899095";
   context.font = '700 13px "DM Sans", Arial, sans-serif';
@@ -224,7 +238,7 @@ export default function BookingCard({ booking, event, onCancel, initialShowQr = 
       await downloadTicketFile(booking, event);
     } catch (error) {
       if (error?.name !== "AbortError") {
-        pushToast({ type: "error", title: "Chưa tải được ảnh vé", message: "Hãy thử lại hoặc cho phép trình duyệt tải tệp PNG xuống thiết bị." });
+        pushToast({ type: "error", title: "Chưa tải được ảnh vé", message: `Hãy thử lại. Chi tiết: ${error?.message || "trình duyệt không thể tạo PNG"}` });
       }
     } finally {
       setDownloading(false);
