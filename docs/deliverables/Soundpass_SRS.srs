@@ -1,0 +1,245 @@
+# SOUND PASS - SOFTWARE REQUIREMENTS SPECIFICATION (SRS)
+Project: Soundpass - Nền tảng đặt vé sự kiện âm nhạc theo khu vực
+Version: 1.0
+Date: 2026-12-11
+Prepared by: Nhóm dự án Soundpass
+Status: Draft for submission
+
+----------------------------------------------------------------------
+1. INTRODUCTION
+----------------------------------------------------------------------
+1.1 Purpose
+This SRS describes functional and non-functional requirements for the Soundpass web system. It is used for analysis, design, implementation, testing, and course evaluation.
+
+1.2 Product Scope
+Soundpass is a web platform for discovering music events by region, selecting tickets/seats, creating orders, paying, and receiving e-tickets (QR) only after successful payment.
+Users:
+- Guest: browse events, use chatbot, register/login.
+- Customer: book tickets, checkout, track payment, view my tickets/profile.
+- Admin: manage system data (accounts/customers/roles/events/orders) in /admin.
+
+System modules (from source):
+- Frontend: React + Vite + Tailwind + React Router + Zustand + Axios (`frontend/`).
+- Backend: Node.js + Express + Prisma + PostgreSQL (`backend/`).
+- API groups: /api/health, /api/auth, /api/catalog, /api/orders, /api/admin, /api/chatbot.
+
+1.3 Definitions
+SRS: Software Requirements Specification
+PENDING: Order created, waiting for payment confirmation
+PAID: Payment confirmed successfully
+QR ticket: QR code used for ticket validation/check-in
+RAG: Retrieval-Augmented Generation (system retrieves real DB data and answers from context; no LLM)
+SePay: Payment webhook provider used for automatic transfer confirmation
+VietQR: Bank transfer QR format
+
+1.4 References
+- README.md
+- PROJECT_LOG.md
+- backend/prisma/schema.prisma
+- docs/database/schema.sql, docs/database/queries.sql, docs/database/erd/*
+- render.yaml
+- .github/workflows/ci.yml
+
+----------------------------------------------------------------------
+2. OVERALL DESCRIPTION
+----------------------------------------------------------------------
+2.1 Product Perspective
+Client-server web application.
+- React SPA calls REST APIs.
+- Express handles business logic, auth/authorization, orders/payments, chatbot.
+- PostgreSQL stores data; Prisma is ORM.
+- Deployment target: Render (web + PostgreSQL blueprint).
+
+2.2 User Classes
+| User class | Description | Main permissions |
+|---|---|---|
+| Guest | Unauthenticated visitor | View events, search/filter, view event detail, chatbot, register/login |
+| Customer | Authenticated end user | Guest permissions + checkout/order/payment tracking/my tickets/profile/password |
+| Admin | System operator | Access /admin, CRUD/manage accounts/customers/roles/events/orders (per implemented rules) |
+
+2.3 Operating Environment
+- Browser: Chrome/Edge/Firefox (modern).
+- Node.js 20.19+ or 22.12+.
+- PostgreSQL 14+ (local Docker/Render Postgres).
+- Internet connection required.
+
+2.4 Constraints
+- JavaScript only (no TypeScript).
+- Frontend/backend run separately.
+- QR ticket must NOT be issued before payment is confirmed.
+- Chatbot is RAG-only (no LLM/Gemini call), must not fabricate data outside system context.
+- Email/SePay/MoMo depend on environment variables.
+
+2.5 Assumptions/Dependencies
+- Event/category/region data exists (seed/admin-created).
+- Valid SMTP/Resend config for email.
+- Valid SePay webhook key/config for auto payment confirmation.
+- Valid MB/MoMo payment config for real payment flow.
+
+----------------------------------------------------------------------
+3. FUNCTIONAL REQUIREMENTS
+----------------------------------------------------------------------
+3.1 Authentication & Account (FR-AUTH)
+FR-AUTH-01 Register: User registers with name/email/password; system creates CUSTOMER account only (role not accepted from public payload).
+FR-AUTH-02 Login: User logs in with email/password; system returns JWT and user info.
+FR-AUTH-03 Logout: Client removes token; server logout is stateless.
+FR-AUTH-04 Get profile: Authenticated user fetches /me profile.
+FR-AUTH-05 Update profile: User updates name/phone/avatar.
+FR-AUTH-06 Change password: User changes password with current password.
+FR-AUTH-07 Forgot password: System creates reset token and sends reset email.
+FR-AUTH-08 Reset password: User sets new password with valid unexpired token.
+FR-AUTH-09 Authorization: Admin routes require ADMIN role; CUSTOMER/Guest blocked.
+
+3.2 Event Catalog (FR-CAT)
+FR-CAT-01 List events: Show events from catalog API (DB data).
+FR-CAT-02 Search/filter: Filter by region/category/keyword/time/price (UI-supported filters).
+FR-CAT-03 Event detail: Show event info, venue/time/description/ticket types/prices.
+FR-CAT-04 Regions/categories: Load filter options from public catalog APIs.
+FR-CAT-05 Ticket types: Show ticket type availability/price/status.
+
+3.3 Booking/Order (FR-BOOKING)
+FR-BK-01 Start booking: User selects event and enters seat/ticket selection page.
+FR-BK-02 Seat selection: For seated events, allow select/unselect seats; max 8 seats per order.
+FR-BK-03 Quantity selection: For standing/zone tickets, choose quantity within available stock.
+FR-BK-04 Checkout summary: Show selected tickets/seats, fee, discount, total.
+FR-BK-05 Create order: POST /api/orders creates order with PENDING status and order code.
+FR-BK-06 Pending hold: Pending order does not grant usable ticket QR.
+FR-BK-07 Validation: Reject invalid ticket type, insufficient stock, invalid payload.
+
+3.4 Payment (FR-PAYMENT)
+FR-PAY-01 Payment method: Support MB Bank (VietQR transfer) and MoMo (configured flow).
+FR-PAY-02 MB VietQR: Show real VietQR with receiver account/name, amount, transfer content `SOUNDPASS <orderCode>`.
+FR-PAY-03 Pending page: Show waiting status and poll/refresh order status.
+FR-PAY-04 SePay auto-confirm: Webhook confirms order when account + amount + transfer content match.
+FR-PAY-05 MoMo confirmation: Create/query/verify MoMo payment (per payments module).
+FR-PAY-06 QR gate: Ticket QR is generated/shown only when order is PAID.
+FR-PAY-07 Payment result: Show success/failure/pending result by order status.
+FR-PAY-08 Receipt email: Send confirmation email after PAID; email failure is logged and must not fail payment confirmation.
+
+3.5 E-ticket (FR-TICKET)
+FR-TK-01 My tickets: Authenticated user views own orders/tickets.
+FR-TK-02 Ticket detail: Show event/order/ticket type/seat/status info.
+FR-TK-03 Show QR when paid: PAID order displays QR ticket.
+FR-TK-04 Hide QR when unpaid: PENDING/FAILED orders do not expose valid QR.
+FR-TK-05 Re-open ticket: User can access paid ticket from result page or My Tickets.
+
+3.6 Admin (FR-ADMIN)
+FR-AD-01 Admin access control: Only ADMIN can access /admin and admin APIs.
+FR-AD-02 Manage accounts: View/create/update/delete accounts with safety rules.
+FR-AD-03 Manage customers: View/create/update/delete customer records.
+FR-AD-04 Manage roles: View/create/update/delete roles; system roles/protected roles follow rules.
+FR-AD-05 Manage events/orders: View/update operational data.
+FR-AD-06 Real data only: Admin pages use real DB/API data (no mock auto-login/data).
+
+3.7 Chatbot RAG (FR-CHATBOT)
+FR-CB-01 Free-text question: User asks question without predefined question form.
+FR-CB-02 Retrieval: Backend retrieves events/regions/categories/ticket types from DB.
+FR-CB-03 Grounded answer: Answer based on retrieved event data (schedule/place/price/artist).
+FR-CB-04 No LLM: No Gemini/LLM call; rule-based RAG response.
+FR-CB-05 Out-of-scope handling: Refuse/limit answers outside available event data.
+FR-CB-06 Rate limit: Chatbot API rate-limited (60 requests/15 minutes/IP).
+FR-CB-07 Frontend fallback: Local fallback response when backend unavailable.
+
+----------------------------------------------------------------------
+4. DATA REQUIREMENTS (SUMMARY)
+----------------------------------------------------------------------
+Main Prisma models:
+- Auth/Role: Role, User, PasswordResetToken
+- Catalog: Region, Category, Event, TicketType
+- Booking/Payment: Order, OrderItem, Payment, SeatReservation, Ticket
+- Operation/Extension: ActivityLog, Notification, ChatConversation, ChatMessage
+
+Key constraints:
+- User.email unique; Role.key primary key.
+- Order.orderCode unique; Ticket.ticketCode unique.
+- SeatReservation unique by (eventId, seatCode).
+- Status enums: UserStatus, EventStatus, TicketTypeStatus, OrderStatus, PaymentStatus, TicketStatus, ChatMessageRole.
+
+Business rules:
+- New order status = PENDING.
+- PAID only after valid payment confirmation.
+- QR ticket valid only after PAID.
+- Receipt email sent after PAID; email failure does not rollback payment.
+- Legacy data without paymentStatus is treated as paid (project decision).
+
+----------------------------------------------------------------------
+5. EXTERNAL INTERFACE REQUIREMENTS
+----------------------------------------------------------------------
+5.1 UI Interfaces
+Routes/pages (from frontend/src/pages):
+- / (Home), /events, /events/:id, /events/:id/select
+- /checkout, /payment/pending, /payment/result
+- /my-tickets, /profile, /login, /reset-password, /chatbot
+- /admin/* (protected)
+
+5.2 API Interfaces
+- GET /api/health
+- Auth: POST /api/auth/register, /login, /logout, GET /api/auth/me, PUT /api/auth/profile, PUT /api/auth/change-password, forgot/reset endpoints
+- Catalog: GET /api/catalog/*
+- Orders: POST /api/orders, GET /api/orders/:code (+ payment/webhook endpoints in orders module)
+- Admin: /api/admin/* (ADMIN only)
+- Chatbot: POST /api/chatbot/ask
+
+5.3 Communication Interfaces
+- HTTPS/HTTP REST JSON.
+- CORS controlled by CLIENT_URL.
+- SePay webhook callback to backend.
+- Email via SMTP or Resend.
+
+----------------------------------------------------------------------
+6. NON-FUNCTIONAL REQUIREMENTS
+----------------------------------------------------------------------
+6.1 Security
+NFR-SEC-01 Passwords hashed with bcrypt.
+NFR-SEC-02 JWT Bearer authentication.
+NFR-SEC-03 Role-based authorization (CUSTOMER/ADMIN).
+NFR-SEC-04 Public register must not accept role.
+NFR-SEC-05 Never expose passwordHash.
+NFR-SEC-06 Helmet + CORS + JSON limit (32kb) + chatbot rate limit.
+NFR-SEC-07 Payment webhook validates configured secret.
+
+6.2 Performance
+NFR-PERF-01 Catalog/detail pages respond acceptably for demo data (<3s local normal conditions).
+NFR-PERF-02 Chatbot API limited to 60 req/15 min/IP.
+NFR-PERF-03 Query only required data.
+
+6.3 Reliability/Availability
+NFR-REL-01 Health endpoint available.
+NFR-REL-02 Email failure must not break paid status.
+NFR-REL-03 No valid QR before PAID.
+NFR-REL-04 Order/payment status consistency.
+
+6.4 Maintainability
+NFR-MAINT-01 Separated frontend/backend modules.
+NFR-MAINT-02 Prisma schema as central data model.
+NFR-MAINT-03 CI checks install/build/syntax/tests.
+NFR-MAINT-04 Sensitive config via environment variables.
+
+6.5 Usability
+NFR-UX-01 Loading/empty/error/toast states.
+NFR-UX-02 Clear booking flow steps.
+NFR-UX-03 Understandable business error messages.
+NFR-UX-04 Chatbot accepts free-text questions.
+
+6.6 Deployment
+NFR-DEP-01 Local run via npm scripts/workspaces.
+NFR-DEP-02 Render blueprint deployment.
+NFR-DEP-03 Production start runs prisma migrate deploy + seed + server.
+
+----------------------------------------------------------------------
+7. APPENDIX
+----------------------------------------------------------------------
+Demo accounts:
+- Admin: admin@soundpass.vn / Admin@123
+- Customer: minhanh.nguyen@example.com / User@123
+
+Local run:
+npm install
+npm run db:generate
+npm run db:migrate
+npm run db:seed
+npm run dev
+
+API quick check:
+GET /api/health
+POST /api/chatbot/ask {"message":"Suboi có lịch diễn ở đâu và mấy giờ?","history":[]}

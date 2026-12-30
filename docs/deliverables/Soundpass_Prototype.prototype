@@ -1,0 +1,265 @@
+# SOUND PASS - PROTOTYPE SPEC (Text)
+Project: Soundpass - Nền tảng đặt vé sự kiện âm nhạc theo khu vực
+Version: 1.0
+Date: 2026-12-11
+Format: Prototype specification (screen map + UI blocks + interactions + states)
+
+----------------------------------------------------------------------
+1. PROTOTYPE GOAL
+----------------------------------------------------------------------
+Demonstrate end-to-end ticket booking flow:
+- Browse/search event
+- View event detail
+- Select ticket/seat
+- Checkout and create PENDING order
+- Pay by MB Bank VietQR (SePay auto-confirm) / MoMo
+- Show ticket QR only after PAID
+- Admin manages real data
+- Chatbot answers from real event data (RAG)
+
+----------------------------------------------------------------------
+2. SCREEN MAP (SITEMAP)
+----------------------------------------------------------------------
+[Public]
+  Home (/)
+   -> Events (/events)
+       -> Event Detail (/events/:id)
+           -> Seat/Type Selection (/events/:id/select)
+               -> Checkout (/checkout) [login required]
+                   -> Payment Pending (/payment/pending?order=...)
+                       -> Payment Result (/payment/result?order=...)
+                           -> My Tickets (/my-tickets)
+
+[Auth]
+  Login (/login)
+  Reset Password (/reset-password)
+  Profile (/profile)
+
+[Support]
+  Chatbot (/chatbot) + Floating Chatbot Button
+
+[Admin]
+  /admin (protected, ADMIN only)
+   -> accounts / customers / roles / orders / events (management screens)
+
+----------------------------------------------------------------------
+3. GLOBAL UI LAYOUT
+----------------------------------------------------------------------
+Header:
+- Logo: Soundpass
+- Nav: Sự kiện | Vé của tôi | Trợ lý AI
+- Right: location/search shortcut + user menu/login
+
+Footer:
+- Brand + support info + links
+
+Global components:
+- SearchBar, FilterPanel, EventCard, TicketTypeCard, SeatMap
+- Stepper (Select -> Checkout -> Payment)
+- PriceSummary, StatusBadge, QRCodeTicket
+- Toast / EmptyState / ErrorState / LoadingSkeleton / Modal
+
+----------------------------------------------------------------------
+4. SCREEN SPECIFICATIONS
+----------------------------------------------------------------------
+4.1 Home (/)
+Purpose: Discover events quickly.
+UI blocks:
+- Hero: title + search input + quick city chips
+- Featured events section
+- Upcoming/near-you events grid
+- Category shortcuts
+- CTA to chatbot/help
+Actions:
+- Search keyword -> /events?search=...
+- Click event card -> /events/:id
+
+4.2 Events (/events)
+Purpose: Browse and filter events.
+UI blocks:
+- SearchBar
+- FilterPanel (city/region, category, time/price)
+- EventGrid + Pagination
+- EmptyState when no match
+Actions:
+- Change filters -> update list
+- Open event detail
+
+4.3 Event Detail (/events/:id)
+Purpose: Understand event before booking.
+UI blocks:
+- Event banner/image + title + artist + status
+- Date/time/venue/address
+- Description/highlights
+- Ticket types list (price, remaining)
+- CTA: "Chọn vé" / "Chọn vé này"
+Actions:
+- Select ticket type -> /events/:id/select?ticket=...
+
+4.4 Seat/Type Selection (/events/:id/select)
+Purpose: Choose seat or quantity.
+UI blocks:
+- Stepper: Chọn vé (active)
+- Event summary
+- SeatMap (seated) OR ticket quantity selectors (standing/zone)
+- PriceSummary (subtotal/fee/discount/total)
+- CTA: "Tiếp tục thanh toán"
+Rules:
+- Max 8 seats per order
+- Disable sold-out/unavailable seats/types
+- Show loading state when fetching event
+- Show not-found state only if event truly unavailable
+Actions:
+- Continue -> /checkout
+
+4.5 Checkout (/checkout)
+Purpose: Confirm customer info and create PENDING order.
+UI blocks:
+- Stepper: Thanh toán
+- Customer form (name/email/phone)
+- Payment method selector: MB Bank / MoMo
+- Promo code input/apply/remove
+- Order summary + total
+- CTA: "Tạo đơn thanh toán"
+Rules:
+- Must login before creating order
+- Validate required customer fields
+- Create order as PENDING (no QR ticket yet)
+Actions:
+- Submit -> POST /api/orders
+- MB/MoMo pending -> /payment/pending?order=<code>
+- If payUrl exists (MoMo flow) -> redirect payUrl
+
+4.6 Payment Pending (/payment/pending?order=...)
+Purpose: Wait for payment confirmation.
+UI blocks:
+- Order code + amount + status badge PENDING
+- For MB Bank: VietQR image + receiver info + transfer content `SOUNDPASS <orderCode>`
+- Polling/status refresh indicator
+- Instruction: "Chuyển đúng số tiền và nội dung"
+- Button/link: back to My Tickets / refresh
+Rules:
+- Do NOT show valid ticket QR before PAID
+- Auto-redirect to success/result when order becomes PAID
+Actions:
+- Poll GET /api/orders/:orderCode
+
+4.7 Payment Result (/payment/result?order=...)
+Purpose: Show final payment outcome.
+UI blocks:
+- Success/Failed/Pending state
+- Order summary
+- If PAID: show ticket QR / link to My Tickets
+- If not PAID: show guidance to return pending page
+Rules:
+- QR visible only when PAID
+
+4.8 My Tickets (/my-tickets)
+Purpose: Manage purchased tickets/orders.
+UI blocks:
+- Tabs: Upcoming / Past / Cancelled (or equivalent)
+- BookingCard list
+- Ticket detail modal/QR view (only PAID)
+- Empty state when no tickets
+Actions:
+- Open ticket QR (paid only)
+- View order status
+
+4.9 Login / Reset Password / Profile
+Purpose: Account access and profile management.
+UI blocks:
+- Login form + forgot password link
+- Reset password form
+- Profile info + edit fields + change password
+Rules:
+- Protected pages redirect to login when no token
+
+4.10 Chatbot (/chatbot + floating button)
+Purpose: Event Q&A based on real data.
+UI blocks:
+- Chat window/page
+- Message list (user/assistant)
+- Input box (free text)
+- Source/context hints (optional)
+Rules:
+- No predefined question chips/forms required
+- RAG-only answers from DB event data
+- Fallback local response if backend unavailable
+
+4.11 Admin (/admin/*)
+Purpose: Manage real system data.
+UI blocks:
+- Admin sidebar/nav
+- Tables/forms for accounts, customers, roles, orders/events
+- Status badges and CRUD modals
+Rules:
+- ADMIN only
+- No mock data
+
+----------------------------------------------------------------------
+5. INTERACTION RULES (KEY)
+----------------------------------------------------------------------
+R1. Order state machine:
+- CREATED -> PENDING -> PAID (success)
+- PENDING -> FAILED/CANCELLED (if applicable)
+
+R2. QR gate:
+- if order.paymentStatus != PAID => hide/disable ticket QR
+
+R3. Booking limit:
+- max 8 seats per order (seated flow)
+
+R4. Payment matching (SePay):
+- match receiver account + amount + transfer content contains SOUNDPASS <orderCode>
+
+R5. Chatbot:
+- retrieve real DB events first, then answer from matched context
+- no LLM generation
+
+----------------------------------------------------------------------
+6. UI STATES TO DESIGN (FOR FIGMA/DEMO)
+----------------------------------------------------------------------
+For each main screen provide:
+- Loading state
+- Empty state
+- Error state
+- Success state (where applicable)
+- Mobile + Desktop responsive
+
+Critical states:
+- Event not found / unavailable
+- No tickets left / sold out
+- Checkout validation errors
+- Payment pending waiting confirmation
+- Payment success with QR
+- Payment failed/cancelled
+- Admin unauthorized access
+
+----------------------------------------------------------------------
+7. PROTOTYPE DATA (SAMPLE)
+----------------------------------------------------------------------
+Sample event:
+- Name: Ho Chi Minh City Music Night
+- Slug: hcm-music-night
+- City: TP. Hồ Chí Minh
+- Ticket types: Zone A/B/C
+- Payment: MB Bank VietQR
+
+Sample order:
+- Order code: SP20261211XXXX
+- Status: PENDING -> PAID
+- Transfer content: SOUNDPASS SP20261211XXXX
+
+Sample chatbot questions:
+- "Suboi có lịch diễn ở đâu và mấy giờ?"
+- "Cuối tuần này ở TP.HCM có show nào dưới 500k?"
+- "Sự kiện ở Hà Nội còn vé không?"
+
+----------------------------------------------------------------------
+8. HANDOFF NOTES (FOR FIGMA / REPORT)
+----------------------------------------------------------------------
+- Use this file as prototype brief.
+- Create Figma pages: Design System, Customer Flow, Admin Flow, Chatbot, Responsive.
+- Export frames/screenshots into report and slide.
+- Add demo video showing: booking -> pending payment -> paid -> QR ticket.
+- Keep prototype content consistent with real routes and business rules above.

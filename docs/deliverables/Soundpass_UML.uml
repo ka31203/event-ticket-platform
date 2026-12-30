@@ -1,0 +1,311 @@
+# SOUND PASS - UML (Text/PlantUML)
+Project: Soundpass - Nền tảng đặt vé sự kiện âm nhạc theo khu vực
+Version: 1.0
+Date: 2026-12-11
+Note: This file contains UML diagrams in PlantUML format. Render with PlantUML / Mermaid-compatible PlantUML viewer.
+
+----------------------------------------------------------------------
+1. USE CASE DIAGRAM
+----------------------------------------------------------------------
+@startuml
+left to right direction
+actor Guest
+actor Customer
+actor Admin
+actor "SePay Webhook" as SePay
+
+rectangle "Soundpass System" {
+  usecase "Xem danh sách sự kiện" as UC1
+  usecase "Tìm kiếm/Lọc sự kiện" as UC2
+  usecase "Xem chi tiết sự kiện" as UC3
+  usecase "Hỏi chatbot (RAG)" as UC4
+  usecase "Đăng ký" as UC5
+  usecase "Đăng nhập" as UC6
+  usecase "Quên/Đặt lại mật khẩu" as UC7
+  usecase "Chọn vé/ghế" as UC8
+  usecase "Checkout tạo đơn PENDING" as UC9
+  usecase "Thanh toán MB VietQR/SePay" as UC10
+  usecase "Thanh toán MoMo" as UC11
+  usecase "Xem trạng thái thanh toán" as UC12
+  usecase "Xem vé của tôi / QR khi PAID" as UC13
+  usecase "Quản lý tài khoản/khách hàng/vai trò" as UC14
+  usecase "Quản lý sự kiện/đơn hàng" as UC15
+  usecase "Xác nhận thanh toán tự động" as UC16
+}
+
+Guest --> UC1
+Guest --> UC2
+Guest --> UC3
+Guest --> UC4
+Guest --> UC5
+Guest --> UC6
+Guest --> UC7
+
+Customer --> UC1
+Customer --> UC2
+Customer --> UC3
+Customer --> UC4
+Customer --> UC6
+Customer --> UC7
+Customer --> UC8
+Customer --> UC9
+Customer --> UC10
+Customer --> UC11
+Customer --> UC12
+Customer --> UC13
+
+Admin --> UC6
+Admin --> UC14
+Admin --> UC15
+
+SePay --> UC16
+UC10 ..> UC16 : <<include>>
+UC16 ..> UC12 : <<update status>>
+UC9 ..> UC10 : <<extend>>
+UC9 ..> UC11 : <<extend>>
+UC13 ..> UC12 : <<include>>
+@enduml
+
+----------------------------------------------------------------------
+2. SEQUENCE DIAGRAM - BOOKING & PAYMENT (MB/SEPAY)
+----------------------------------------------------------------------
+@startuml
+autonumber
+actor Customer
+participant "Frontend (React)" as FE
+participant "Backend API (Express)" as BE
+database "PostgreSQL/Prisma" as DB
+participant "SePay Webhook" as SP
+
+Customer -> FE: Chọn sự kiện + vé/ghế
+FE -> BE: POST /api/orders (eventId, items, customer, paymentMethod=MBBANK)
+BE -> DB: Validate event/ticket/stock
+BE -> DB: Create Order (PENDING) + OrderItems + Payment
+DB --> BE: Order created (orderCode)
+BE --> FE: 201 {orderCode, paymentStatus=PENDING, QR info}
+FE --> Customer: Chuyển /payment/pending?order=...
+
+Customer -> FE: Mở trang chờ thanh toán
+FE -> BE: GET /api/orders/:orderCode (poll)
+BE -> DB: Read order/payment status
+DB --> BE: PENDING
+BE --> FE: PENDING
+FE --> Customer: Hiển thị VietQR + nội dung SOUNDPASS <orderCode>
+
+Customer -> SP: Chuyển khoản MB đúng STK/số tiền/nội dung
+SP -> BE: Webhook payment notification (signed/configured)
+BE -> BE: Verify webhook + match account/amount/content
+BE -> DB: Update Order/Payment = PAID, create tickets/QR
+DB --> BE: Updated
+BE --> SP: 200 OK
+
+FE -> BE: GET /api/orders/:orderCode (poll)
+BE -> DB: Read order
+DB --> BE: PAID
+BE --> FE: PAID + ticket/QR data
+FE --> Customer: Chuyển /payment/result (success), cho xem QR/vé
+@enduml
+
+----------------------------------------------------------------------
+3. SEQUENCE DIAGRAM - CHATBOT RAG
+----------------------------------------------------------------------
+@startuml
+autonumber
+actor User
+participant "Chatbot UI" as UI
+participant "POST /api/chatbot/ask" as API
+participant "chatbot.service" as SVC
+participant "knowledge/retrieval" as RAG
+database "PostgreSQL/Prisma" as DB
+
+User -> UI: Nhập câu hỏi tự do
+UI -> API: {message, history}
+API -> SVC: handleAsk(message, history)
+SVC -> RAG: retrieve(message, history)
+RAG -> DB: prisma.event.findMany(include region/category/ticketTypes)
+DB --> RAG: events data
+RAG -> RAG: detect artist/city/category/budget/topics + score events
+RAG --> SVC: matched contexts/events
+SVC -> SVC: buildEventAnswer() từ context (no LLM)
+SVC --> API: {text, eventIds, intent...}
+API --> UI: JSON response
+UI --> User: Hiển thị câu trả lời bám dữ liệu
+@enduml
+
+----------------------------------------------------------------------
+4. CLASS DIAGRAM (DOMAIN / DATA MODEL)
+----------------------------------------------------------------------
+@startuml
+class Role {
+  key: String
+  name: String
+  description: String
+  permissions: Json
+  isSystem: Boolean
+}
+
+class User {
+  id: String
+  name: String
+  email: String
+  passwordHash: String
+  phone: String
+  city: String
+  roleKey: String
+  status: UserStatus
+}
+
+class PasswordResetToken {
+  id: String
+  tokenHash: String
+  userId: String
+  expiresAt: DateTime
+}
+
+class Region {
+  id: String
+  name: String
+  slug: String
+}
+
+class Category {
+  id: String
+  name: String
+  slug: String
+}
+
+class Event {
+  id: String
+  title: String
+  slug: String
+  location: String
+  startDate: DateTime
+  endDate: DateTime
+  status: EventStatus
+}
+
+class TicketType {
+  id: String
+  eventId: String
+  name: String
+  price: Decimal
+  quantity: Int
+  sold: Int
+}
+
+class Order {
+  id: String
+  orderCode: String
+  userId: String
+  eventId: String
+  totalAmount: Decimal
+  status: OrderStatus
+  paymentStatus: PaymentStatus
+}
+
+class OrderItem {
+  id: String
+  orderId: String
+  ticketTypeId: String
+  quantity: Int
+  price: Decimal
+  seatCodes: String[]
+}
+
+class Payment {
+  id: String
+  orderId: String
+  method: String
+  status: PaymentStatus
+  amount: Decimal
+}
+
+class Ticket {
+  id: String
+  ticketCode: String
+  orderId: String
+  userId: String
+  eventId: String
+  ticketTypeId: String
+  qrCode: String
+  seatCode: String
+  status: TicketStatus
+}
+
+class SeatReservation {
+  id: String
+  eventId: String
+  seatCode: String
+  orderId: String
+  expiresAt: DateTime
+}
+
+class ChatConversation
+class ChatMessage
+
+Role "1" -- "many" User
+User "1" -- "many" PasswordResetToken
+User "1" -- "many" Order
+User "1" -- "many" Ticket
+User "1" -- "many" ChatConversation
+ChatConversation "1" -- "many" ChatMessage
+Region "1" -- "many" Event
+Category "1" -- "many" Event
+Event "1" -- "many" TicketType
+Event "1" -- "many" Order
+Event "1" -- "many" Ticket
+Order "1" -- "many" OrderItem
+Order "1" -- "many" Ticket
+Order "1" -- "0..1" Payment
+Order "1" -- "many" SeatReservation
+TicketType "1" -- "many" OrderItem
+TicketType "1" -- "many" Ticket
+@enduml
+
+----------------------------------------------------------------------
+5. ACTIVITY DIAGRAM - ORDER PAYMENT STATE
+----------------------------------------------------------------------
+@startuml
+start
+:Customer chọn vé/ghế;
+:Checkout nhập thông tin;
+:POST /api/orders;
+:Create Order = PENDING;
+:Hiển thị trang Payment Pending;
+if (User thanh toán MB VietQR?) then (yes)
+  :Hiển thị QR VietQR + SOUNDPASS <orderCode>;
+  :SePay webhook gửi biến động;
+  if (Khớp STK + số tiền + nội dung?) then (yes)
+    :Cập nhật Order/Payment = PAID;
+    :Sinh Ticket/QR;
+    :Gửi email xác nhận (nếu cấu hình);
+  else (no)
+    :Giữ PENDING / ghi nhận không khớp;
+  endif
+else (MoMo)
+  :Tạo giao dịch MoMo;
+  if (Thanh toán thành công?) then (yes)
+    :Cập nhật PAID;
+    :Sinh Ticket/QR;
+  else (no)
+    :FAILED/CANCELLED/PENDING;
+  endif
+endif
+if (Order PAID?) then (yes)
+  :Hiển thị Payment Result success;
+  :Cho xem QR vé trong My Tickets;
+else (no)
+  :Không hiển thị QR vé hợp lệ;
+endif
+stop
+@enduml
+
+----------------------------------------------------------------------
+6. DEPLOYMENT/COMPONENT VIEW (TEXT)
+----------------------------------------------------------------------
+[Browser/React SPA] --HTTPS/JSON--> [Render Web Service: Express API]
+[Express API] --Prisma--> [Render PostgreSQL]
+[Express API] --Webhook--> [SePay]
+[Express API] --SMTP/Resend--> [Email Provider]
+[GitHub Repo] --CI--> [GitHub Actions]
+[GitHub Repo] --Blueprint Deploy--> [Render]
