@@ -75,16 +75,16 @@ export default function PaymentPendingPage() {
       <div className="container-page max-w-2xl py-12">
         <EmptyState
           icon={Clock3}
-          title={loadError ? "Kh?ng th? t?i ??n thanh to?n" : "?ang t?i ??n thanh to?n..."}
-          description={loadError || "?ang ki?m tra tr?ng th?i ??n h?ng, vui l?ng ch? trong gi?y l?t."}
-          actionLabel="V? c?a t?i"
+          title={loadError ? "Không tải được đơn thanh toán" : "Đang tải đơn thanh toán..."}
+          description={loadError || "Đang kiểm tra trạng thái đơn hàng, vui lòng chờ trong giây lát."}
+          actionLabel="Vé của tôi"
           actionTo="/my-tickets"
         />
       </div>
     );
   }
 
-  const eventName = booking?.eventName || booking?.event?.title || "S? ki?n";
+  const eventName = booking?.eventName || booking?.event?.title || "Sự kiện";
 
   return (
     <div className="container-page max-w-2xl py-9 sm:py-12">

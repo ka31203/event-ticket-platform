@@ -30,7 +30,7 @@ export default function Footer() {
         <div>
           <h3 className="text-[12px] font-bold uppercase tracking-wide text-white">Hỗ trợ</h3>
           <ul className="mt-3 space-y-2 text-[13px]">
-            <li><Link to="/my-tickets" className="hover:text-white">Chính sách hủy vé</Link></li>
+            <li><Link to="/my-tickets" className="hover:text-white">Đơn hàng & vé của tôi</Link></li>
             <li><Link to="/chatbot" className="hover:text-white">Câu hỏi thường gặp</Link></li>
             <li><Link to="/profile" className="hover:text-white">Tài khoản và bảo mật</Link></li>
             <li><a href="mailto:hotro@soundpass.vn" className="hover:text-white">hotro@soundpass.vn</a></li>

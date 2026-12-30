@@ -32,7 +32,7 @@ export default function ChatbotPage() {
               <li>Tìm lịch diễn theo tên nghệ sĩ/ca sĩ.</li>
               <li>Hỏi địa điểm, ngày giờ, giá vé của sự kiện.</li>
               <li>Gợi ý sự kiện theo khu vực, thể loại, ngân sách.</li>
-              <li>Hướng dẫn quy trình đặt và hủy vé.</li>
+              <li>Hướng dẫn quy trình đặt vé và thanh toán.</li>
             </ul>
             <p className="mt-3 border-t border-line pt-3 text-[11px] text-muted-2">
               Câu trả lời được tạo từ dữ liệu Soundpass. Luôn kiểm tra trang chi tiết sự kiện trước khi thanh toán.

@@ -12,28 +12,27 @@ test("hỏi ca sĩ + ở đâu + lịch diễn + mấy giờ thì trả lời đ
   assert.match(result.text, /16:00/);
   assert.match(result.text, /Khu đô thị Sala/);
   assert.ok(result.eventIds.includes("soundwave-festival-2026"));
-  assert.ok(result.eventIds.includes("rap-viet-all-star"));
   assert.equal(result.intent, "event");
 });
 
 test("hỏi 'ca sĩ này' thì dùng nghệ sĩ ở lượt trước", async () => {
   const result = await answerQuestion({
     message: "Ca sĩ này có show gì không?",
-    history: [{ role: "assistant", text: "Bùi Lan Hương đang diễn acoustic.", artist: "Bùi Lan Hương" }],
+    history: [{ role: "assistant", text: "Suboi đang diễn tại Soundwave Festival 2026.", artist: "Suboi" }],
   });
 
-  assert.match(result.text, /Bùi Lan Hương/);
-  assert.match(result.text, /Acoustic Corner: Mùa Đông Sài Gòn/);
-  assert.match(result.text, /20:00/);
-  assert.equal(result.artist, "Bùi Lan Hương");
+  assert.match(result.text, /Suboi/);
+  assert.match(result.text, /Soundwave Festival 2026/);
+  assert.match(result.text, /16:00/);
+  assert.equal(result.artist, "Suboi");
 });
 
-test("nhận diện tên ca sĩ viết tắt có dấu chấm (Vũ.)", async () => {
-  const result = await answerQuestion({ message: "Vũ. hát khi nào?" });
+test("nhận diện tên ca sĩ viết tắt có dấu chấm (SlimV.)", async () => {
+  const result = await answerQuestion({ message: "SlimV. hát khi nào?" });
 
-  assert.match(result.text, /Vũ/);
-  assert.match(result.text, /17:00/);
-  assert.match(result.text, /Công viên Biển Đông/);
+  assert.match(result.text, /SlimV/);
+  assert.match(result.text, /21:00/);
+  assert.match(result.text, /The Observatory/);
 });
 
 test("câu hỏi ngoài chủ đề thì không bịa câu trả lời sự kiện", async () => {
@@ -48,7 +47,16 @@ test("câu hỏi mua vé vẫn đi vào hướng dẫn riêng", async () => {
   const result = await answerQuestion({ message: "Làm sao để mua vé?" });
 
   assert.match(result.text, /MoMo/);
-  assert.match(result.text, /giữ chỗ 10 phút/);
+  assert.match(result.text, /MB Bank/);
+  assert.match(result.text, /30 phút với MB Bank hoặc 10 phút với MoMo/);
+  assert.doesNotMatch(result.text, /VNPay|thẻ tín dụng/);
+});
+
+test("hướng dẫn hủy vé không hứa hoàn tiền trực tuyến khi chưa có API", async () => {
+  const result = await answerQuestion({ message: "Tôi muốn hủy vé và hoàn tiền" });
+
+  assert.match(result.text, /chưa hỗ trợ tự hủy vé hoặc hoàn tiền trực tuyến/);
+  assert.doesNotMatch(result.text, /48 giờ|20%|3–5 ngày/);
 });
 
 test("ca sĩ không có trong dữ liệu thì báo chưa có lịch, không trả event sai", async () => {

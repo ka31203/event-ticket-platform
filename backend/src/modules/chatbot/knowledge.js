@@ -84,23 +84,59 @@ export function findBudget(text) {
   return plain ? Number(plain[1]) : null;
 }
 
+const GENERIC_WORDS = new Set(compact(`
+  co khong o dau may gio khi nao lich dien mua ve gia bao nhieu cho toi minh ban
+  show su kien tai tp ho chi minh ha noi da nang can tho hai phong hue noi
+  ca si nghe si ban nhac rapper dj artist nhac am nhac festival concert
+  thoi tiet tiet ngay mai hom nay nay tuan cuoi tuan thu bay chu nhat that that
+  them chat luong tot dep toi te hay hoac va nhung cac nay do ay
+  dang se da roi van cung chi ma neu thi la gi sao the ve voi nhu
+  xin chao hello hi hey vui long giup mua dat thanh toan quy trinh
+  huy hoan tien refund cancel khong di duoc muon can co lich
+  mot hai ba bon nam
+`).split(/\s+/));
+
+// Chỉ cắt ở từ mồi viết thường: tên nghệ sĩ thường viết hoa từng từ ("Bùi Lan Hương", "Không Có Thật").
+// Không dùng \b: trong JS không có cờ /u, \b chỉ nhận ASCII nên không cắt được sau "có".
+const PHRASE_BOUNDARY = /\s+(?:có|không|hát|diễn|ở|đâu|khi|nào|mấy|giờ|lịch|show|sự|kiện|thế|về|và|hay|cho|tại|được|phù|hợp|trong|nay|đó|ấy|mình|bạn|tôi|ra|sao|gì|dưới|trên|bao|nhiêu|giá|tiền|mua|đặt|thanh|toán|quy|trình|hủy|hoàn|vui|lòng|giúp|nhạc|ca|sĩ|nghệ|sĩ|với|như|một|hai|ba|các|những|đang|sẽ|đã|rồi|vẫn|cũng|chỉ|mà|nếu|thì|là)(?=$|[^A-Za-zÀ-ỹ0-9])/;
+
+function cleanArtistPhrase(phrase) {
+  return String(phrase || "")
+    .split(PHRASE_BOUNDARY)[0]
+    .replace(/[?.!,;:()]+$/g, "")
+    .trim();
+}
+
 export function extractArtistHints(text) {
   const raw = String(text || "").trim();
   if (!raw) return [];
   const hints = [];
-  const m = raw.match(/(?:ca si|nghe si|show|lich dien|cua|co)\s+([A-Za-zÀ-ỹ0-9 .'-]{2,60})/i);
-  if (m) hints.push(m[1].trim());
+
+  // Ưu tiên cụm danh xưng sau từ mồi: "Ca sĩ Không Có Thật có lịch...", "show của Vũ."
+  const cue = raw.match(/(?:[Cc]a [Ss]ĩ|[Nn]ghệ [Ss]ĩ|ban nhạc|rapper|artist|show của|lịch diễn của|bài hát của|của)\s+([A-ZÀ-Ỹ][A-Za-zÀ-ỹ0-9 .'-]{1,60})/);
+  if (cue) {
+    const phrase = cleanArtistPhrase(cue[1]);
+    if (compact(phrase).length >= 2) hints.push(phrase);
+  }
+
+  // Gộp các từ viết hoa liên tiếp thành 1 cụm tên ("Bùi Lan Hương"), không tách từng từ rời.
   const words = raw.split(/[\s,!?;:()]+/).filter(Boolean);
+  let current = [];
+  const flush = () => {
+    if (current.length) {
+      const phrase = cleanArtistPhrase(current.join(" "));
+      if (compact(phrase).length >= 2) hints.push(phrase);
+      current = [];
+    }
+  };
   for (const w of words) {
     const cw = compact(w);
-    if (
-      cw.length >= 3 &&
-      /[A-ZÀ-Ỹ]/.test(w[0]) &&
-      !/^(Co|Khong|O|Dau|May|Gio|Khi|Nao|Lich|Dien|Mua|Ve|Gia|Bao|Nhieu|Cho|Toi|Minh|Ban|Show|Su|Kien|Tai|Tp|Ho|Chi|Minh|Ha|Noi|Da|Nang|Can|Tho|Hai|Phong|Hue)$/i.test(w)
-    ) {
-      hints.push(w.replace(/[?.!,]+$/g, ""));
-    }
+    const isNameLike = /[A-ZÀ-Ỹ]/.test(w[0]) && cw.length >= 2 && !GENERIC_WORDS.has(cw);
+    if (isNameLike) current.push(w.replace(/[?.!,;:()]+$/g, ""));
+    else flush();
   }
+  flush();
+
   return [...new Set(hints.map((h) => h.trim()).filter((h) => compact(h).length >= 2))].slice(0, 4);
 }
 

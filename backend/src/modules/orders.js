@@ -263,7 +263,7 @@ router.post("/", authenticate, asyncHandler(async (req, res) => {
   }
   const now = new Date();
     const event = await prisma.event.findFirst({ where: { slug: input.eventId, status: { in: ["PUBLISHED", "COMPLETED"] } }, include: { ticketTypes: { where: { status: { in: ["ACTIVE", "SOLD_OUT"] } } } } });
-  if (!event) throw new AppError("S? ki?n kh?ng t?n t?i.", 404);
+  if (!event) throw new AppError("Sự kiện không tồn tại.", 404);
 
     const requested = input.items.map((item) => {
     const ticket = event.ticketTypes.find(
@@ -311,9 +311,15 @@ router.post("/", authenticate, asyncHandler(async (req, res) => {
       await tx.seatReservation.deleteMany({ where: { eventId: event.id, seatCode: { in: selectedSeats }, expiresAt: { lte: now } } });
       const soldSeats = await tx.ticket.findMany({ where: { eventId: event.id, seatCode: { in: selectedSeats }, status: { not: "CANCELLED" } }, select: { seatCode: true } });
       if (soldSeats.length) throw new AppError(`Ghế đã bán: ${soldSeats.map((seat) => seat.seatCode).join(", ")}`, 409);
-      await tx.seatReservation.createMany({
-        data: selectedSeats.map((seatCode) => ({ id: randomUUID(), eventId: event.id, seatCode, orderId: created.id, expiresAt })),
-      });
+      try {
+        await tx.seatReservation.createMany({
+          data: selectedSeats.map((seatCode) => ({ id: randomUUID(), eventId: event.id, seatCode, orderId: created.id, expiresAt })),
+        });
+      } catch (error) {
+        // @@unique([eventId, seatCode]) chặn 2 người cùng giữ 1 ghế; trả 409 thay vì 500.
+        if (error?.code === "P2002") throw new AppError("Ghế vừa được người khác giữ. Vui lòng tải lại sơ đồ ghế và chọn lại.", 409);
+        throw error;
+      }
     }
     return created;
   });

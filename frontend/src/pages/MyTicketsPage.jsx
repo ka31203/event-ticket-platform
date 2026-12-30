@@ -5,10 +5,8 @@ import { getEventById } from "../data/events.js";
 import { useAppStore } from "../store/appStore.js";
 import BookingCard from "../components/BookingCard.jsx";
 import EmptyState from "../components/EmptyState.jsx";
-import Modal from "../components/Modal.jsx";
 import { api } from "../services/api.js";
 import { useAuthStore } from "../store/authStore.js";
-import { formatVnd } from "../utils/format.js";
 
 const tabs = [
   { id: "upcoming", label: "Sắp diễn ra", icon: CalendarDays },
@@ -21,12 +19,9 @@ export default function MyTicketsPage() {
   const requestedOrder = params.get("order");
   const openRequestedQr = params.get("showQr") === "1";
   const bookings = useAppStore((state) => state.bookings);
-  const cancelBooking = useAppStore((state) => state.cancelBooking);
-  const pushToast = useAppStore((state) => state.pushToast);
   const addBooking = useAppStore((state) => state.addBooking);
   const token = useAuthStore((state) => state.token);
   const [tab, setTab] = useState("upcoming");
-  const [bookingToCancel, setBookingToCancel] = useState(null);
 
   useEffect(() => {
     if (!token) return;
@@ -69,14 +64,6 @@ export default function MyTicketsPage() {
     return result;
   }, [bookings]);
 
-  const confirmCancel = () => {
-    if (!bookingToCancel) return;
-    cancelBooking(bookingToCancel.id);
-    pushToast({ type: "success", title: "Đã hủy vé", message: `Đơn ${bookingToCancel.id} đã được hủy. Phí hủy 20% sẽ được hoàn trong 3–5 ngày làm việc.` });
-    setBookingToCancel(null);
-    setTab("cancelled");
-  };
-
   const current = groups[tab];
   const totalTickets = bookings.reduce((sum, booking) => sum + (booking.quantity || booking.seats?.length || 1), 0);
 
@@ -110,16 +97,12 @@ export default function MyTicketsPage() {
           {current.length === 0 ? (
             <div className="tickets-empty-wrap"><EmptyState icon={tab === "upcoming" ? Ticket : CalendarClock} title={tab === "upcoming" ? "Chưa có vé nào sắp diễn ra" : tab === "past" ? "Chưa có vé đã sử dụng" : "Không có vé nào bị hủy"} description={tab === "upcoming" ? "Một đêm nhạc đáng nhớ đang chờ bạn. Chọn sự kiện yêu thích và vé sẽ xuất hiện tại đây." : "Các vé thuộc mục này sẽ được lưu lại tại đây."} actionLabel={tab === "upcoming" ? "Khám phá sự kiện" : undefined} actionTo={tab === "upcoming" ? "/events" : undefined} /></div>
           ) : (
-            <div className="tickets-list animate-in" key={tab}>{current.map(({ booking, event }, index) => <BookingCard key={booking.id} booking={booking} event={event} onCancel={setBookingToCancel} initialShowQr={openRequestedQr && booking.id === requestedOrder} highlighted={booking.id === requestedOrder} index={index} />)}</div>
+            <div className="tickets-list animate-in" key={tab}>{current.map(({ booking, event }, index) => <BookingCard key={booking.id} booking={booking} event={event} initialShowQr={openRequestedQr && booking.id === requestedOrder} highlighted={booking.id === requestedOrder} index={index} />)}</div>
           )}
         </section>
 
-        <aside className="tickets-policy"><span className="tickets-policy__icon"><CalendarClock size={18} /></span><div><strong>Thông tin hủy vé</strong><p>Bạn có thể hủy trước giờ diễn ít nhất 48 tiếng. Phí hủy là 20%; tiền hoàn sẽ được xử lý trong 3–5 ngày làm việc.</p></div><ArrowRight className="tickets-policy__arrow" size={17} /></aside>
+        <aside className="tickets-policy"><span className="tickets-policy__icon"><CalendarClock size={18} /></span><div><strong>Chính sách đơn hàng</strong><p>Đơn chưa thanh toán tự hết hạn sau 30 phút (MB Bank) hoặc 10 phút (MoMo) và giải phóng ghế. Đơn đã thanh toán không hỗ trợ tự hủy trực tuyến; nếu cần đính chính thông tin, hãy giữ mã đơn và liên hệ ban tổ chức.</p></div><ArrowRight className="tickets-policy__arrow" size={17} /></aside>
       </div>
-
-      <Modal open={Boolean(bookingToCancel)} title="Hủy đơn đặt vé?" description="Hành động này không thể hoàn tác." onClose={() => setBookingToCancel(null)} footer={<><button type="button" className="btn btn-secondary btn-sm" onClick={() => setBookingToCancel(null)}>Giữ vé</button><button type="button" className="btn btn-primary btn-sm" onClick={confirmCancel}>Xác nhận hủy</button></>}>
-        {bookingToCancel && <div className="space-y-3 text-[13px]"><p className="text-muted">Đơn <strong className="font-mono text-ink-900">{bookingToCancel.id}</strong> sẽ bị hủy. Bạn sẽ được hoàn lại 80% giá trị vé sau khi trừ phí hủy.</p><div className="flex justify-between rounded-md bg-danger-soft px-3 py-2.5"><span className="text-danger">Phí hủy (20%)</span><span className="font-semibold text-danger">{formatVnd(Math.round((Number(bookingToCancel.total) || 0) * 0.2))}</span></div><p className="text-[12px] text-muted-2">Nếu chỉ cần đổi thông tin người nhận, vui lòng liên hệ ban tổ chức trước khi hủy vé.</p></div>}
-      </Modal>
     </div>
   );
 }

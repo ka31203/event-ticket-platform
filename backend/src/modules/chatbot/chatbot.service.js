@@ -5,16 +5,16 @@ const reply = (text, extra = {}) => ({ text, eventIds: [], artist: null, topics:
 
 const STATIC = {
   buy: reply(
-    "Để mua vé: chọn sự kiện → chọn khu vực/ghế hoặc số lượng vé → bấm “Tiếp tục”. Ở bước thanh toán, bạn điền họ tên, email, số điện thoại rồi chọn phương thức (MoMo, VNPay, thẻ hoặc chuyển khoản) và xác nhận. Hệ thống giữ chỗ 10 phút trong lúc thanh toán.",
+    "Để mua vé: chọn sự kiện → chọn khu vực/ghế hoặc số lượng vé (tối đa 8 ghế/đơn) → bấm “Tiếp tục”. Ở bước thanh toán, bạn điền họ tên, email, số điện thoại rồi chọn MB Bank (quét VietQR, hệ thống đối soát tự động qua SePay) hoặc MoMo. Đơn được giữ 30 phút với MB Bank hoặc 10 phút với MoMo; mã QR vé chỉ được cấp sau khi hệ thống xác nhận đã thu tiền (trạng thái PAID).",
     { links: [{ label: "Xem sự kiện đang mở bán", to: "/events" }] },
   ),
   cancel: reply(
-    "Bạn có thể hủy vé trước 48 giờ so với giờ diễn tại trang “Vé của tôi”. Phí hủy là 20% giá trị vé; tiền hoàn về trong 3–5 ngày làm việc. Vé đã dùng hoặc đã qua giờ diễn thì không thể hủy.",
-    { links: [{ label: "Mở Vé của tôi", to: "/my-tickets" }] },
+    "Soundpass hiện chưa hỗ trợ tự hủy vé hoặc hoàn tiền trực tuyến. Đơn chưa thanh toán sẽ tự hết hạn sau 30 phút (MB Bank) hoặc 10 phút (MoMo) và tự giải phóng ghế. Với đơn đã thanh toán cần đính chính hoặc hỗ trợ, hãy giữ mã đơn và liên hệ ban tổ chức để được xử lý thủ công.",
+    { links: [{ label: "Xem đơn và vé của tôi", to: "/my-tickets" }] },
   ),
-  greeting: reply("Chào bạn! Mình là trợ lý Soundpass. Mình có thể cho bạn biết nghệ sĩ đang diễn ở đâu, lịch diễn mấy giờ, giá vé, địa điểm hoặc hướng dẫn đặt/hủy vé."),
+  greeting: reply("Chào bạn! Mình là trợ lý Soundpass. Mình có thể cho bạn biết nghệ sĩ đang diễn ở đâu, lịch diễn mấy giờ, giá vé, địa điểm hoặc hướng dẫn đặt vé."),
   offtopic: reply(
-    "Mình là trợ lý Soundpass, chỉ hỗ trợ thông tin sự kiện, nghệ sĩ, lịch diễn, địa điểm, giờ diễn, giá vé và quy trình đặt/hủy vé. Bạn thử hỏi: “Suboi có lịch diễn ở đâu và mấy giờ?” nhé.",
+    "Mình là trợ lý Soundpass, chỉ hỗ trợ thông tin sự kiện, nghệ sĩ, lịch diễn, địa điểm, giờ diễn, giá vé và quy trình đặt vé. Bạn thử hỏi: “Suboi có lịch diễn ở đâu và mấy giờ?” nhé.",
     { intent: "offtopic" },
   ),
   empty: reply("Bạn muốn hỏi về nghệ sĩ, sự kiện hay lịch diễn nào? Mình sẵn sàng hỗ trợ.", { intent: "help" }),
@@ -83,7 +83,8 @@ async function retrieve({ message, history = [] }) {
   const upcoming = ranked.length > 0 ? ranked : contexts.filter((c) => c.status === "PUBLISHED").slice(0, 5);
   const limit = topics.schedule ? 5 : 3;
 
-  return { topics, artists, askedArtist, city, category, budget, events: upcoming.slice(0, limit), totalMatched: upcoming.length, allCount: contexts.length };
+  // totalMatched phản ánh số sự kiện khớp thật; không dùng upcoming (fallback gợi ý) để khỏi bịa "nghệ sĩ có show".
+  return { topics, artists, askedArtist, city, category, budget, events: upcoming.slice(0, limit), totalMatched: ranked.length, allCount: contexts.length };
 }
 
 function buildEventAnswer(query, r) {
@@ -94,6 +95,14 @@ function buildEventAnswer(query, r) {
 
   if (askedArtist && !hasArtist) {
     return reply("Mình chưa thấy tên nghệ sĩ trong câu hỏi. Bạn cho mình tên nghệ sĩ để mình kiểm tra lịch diễn, địa điểm và giờ diễn nhé.", {
+      intent: "event",
+      links: [{ label: "Xem sự kiện đang mở bán", to: "/events" }],
+    });
+  }
+
+  if (hasArtist && totalMatched === 0) {
+    return reply(`Mình chưa thấy ${artistLabel} có lịch diễn phù hợp trong hệ thống Soundpass. Bạn thử hỏi tên nghệ sĩ khác hoặc xem các sự kiện đang mở bán nhé.`, {
+      artist: artistLabel,
       intent: "event",
       links: [{ label: "Xem sự kiện đang mở bán", to: "/events" }],
     });

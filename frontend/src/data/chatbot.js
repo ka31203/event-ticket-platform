@@ -118,7 +118,7 @@ export const getChatbotReply = (message) => {
 
   if (/(mua ve|dat ve|thanh toan|payment|checkout|quy trinh)/.test(t)) {
     return {
-      text: "Để mua vé: chọn sự kiện → chọn khu vực/ghế → bấm “Tiếp tục”. Ở bước thanh toán, bạn điền thông tin, chọn phương thức (MoMo, VNPay, thẻ hoặc chuyển khoản) rồi xác nhận. Hệ thống giữ chỗ 10 phút trong lúc bạn thanh toán.",
+      text: "Để mua vé: chọn sự kiện → chọn khu vực/ghế → bấm “Tiếp tục”. Ở bước thanh toán, bạn điền thông tin rồi chọn MB Bank (chuyển khoản đối soát qua SePay) hoặc MoMo. Đơn được giữ 30 phút với MB Bank hoặc 10 phút với MoMo; mã QR vé chỉ cấp sau khi đã xác nhận thu tiền.",
       eventIds: [],
       links: [{ label: "Xem sự kiện đang mở bán", to: "/events" }],
     };
@@ -126,7 +126,7 @@ export const getChatbotReply = (message) => {
 
   if (/(huy ve|huy|hoan tien|refund|cancel)/.test(t)) {
     return {
-      text: "Bạn có thể hủy vé trước 48 giờ so với giờ diễn tại trang “Vé của tôi”. Phí hủy là 20% giá trị vé; tiền hoàn về trong 3–5 ngày làm việc. Vé đã dùng hoặc đã qua giờ diễn thì không thể hủy.",
+      text: "Soundpass hiện chưa hỗ trợ tự hủy vé hoặc hoàn tiền trực tuyến. Đơn chưa thanh toán tự hết hạn sau 30 phút (MB Bank) hoặc 10 phút (MoMo) và giải phóng ghế. Với đơn đã thanh toán cần hỗ trợ, hãy giữ mã đơn và liên hệ ban tổ chức.",
       eventIds: [],
       links: [{ label: "Mở Vé của tôi", to: "/my-tickets" }],
     };
@@ -139,7 +139,7 @@ export const getChatbotReply = (message) => {
   const eventList = pickEvents({ city, category, budget, artists, weekendOnly });
 
   if (/(xin chao|chao|hello|hi\b|hey)/.test(t) && !city && !category && !budget && artists.length === 0) {
-    return { text: "Chào bạn! Mình là trợ lý Soundpass. Bạn có thể hỏi mình về sự kiện theo thành phố, thể loại, tên nghệ sĩ, mức giá, hoặc cách mua/hủy vé.", eventIds: [] };
+    return { text: "Chào bạn! Mình là trợ lý Soundpass. Bạn có thể hỏi mình về sự kiện theo thành phố, thể loại, tên nghệ sĩ, mức giá, hoặc cách mua vé.", eventIds: [] };
   }
 
   if (city || category || budget || artists.length > 0 || weekendOnly || /(su kien|event|concert|nhac|goi y|tim|co gi|lich dien|o dau|may gio)/.test(t)) {
@@ -154,7 +154,7 @@ export const getChatbotReply = (message) => {
   }
 
   return {
-    text: "Mình có thể giúp bạn tìm sự kiện theo thành phố, thể loại, tên nghệ sĩ và mức giá; giải thích cách mua vé và chính sách hủy vé. Bạn thử hỏi: “Cuối tuần này có gì ở Đà Nẵng?” hoặc “Có show của Suboi không?”",
+    text: "Mình có thể giúp bạn tìm sự kiện theo thành phố, thể loại, tên nghệ sĩ và mức giá; giải thích quy trình đặt và thanh toán vé. Bạn thử hỏi: “Cuối tuần này có gì ở Đà Nẵng?” hoặc “Có show của Suboi không?”",
     eventIds: [],
     links: [{ label: "Xem tất cả sự kiện", to: "/events" }],
   };

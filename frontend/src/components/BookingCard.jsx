@@ -1,6 +1,6 @@
 ﻿import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowUpRight, Clock3, Download, LoaderCircle, MapPin, QrCode, XCircle } from "lucide-react";
+import { ArrowUpRight, Clock3, Download, LoaderCircle, MapPin, QrCode } from "lucide-react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { QRCodeSVG } from "qrcode.react";
 import { formatLongDate, formatTime, formatVnd } from "../utils/format.js";
@@ -219,7 +219,7 @@ function Info({ label, value, mono = false }) {
   return <div className="booking-info"><p>{label}</p><strong className={mono ? "font-mono" : ""}>{value || "—"}</strong></div>;
 }
 
-export default function BookingCard({ booking, event, onCancel, initialShowQr = false, highlighted = false, index = 0 }) {
+export default function BookingCard({ booking, event, initialShowQr = false, highlighted = false, index = 0 }) {
   const [showQr, setShowQr] = useState(initialShowQr);
   const [downloading, setDownloading] = useState(false);
   const pushToast = useAppStore((state) => state.pushToast);
@@ -231,7 +231,6 @@ export default function BookingCard({ booking, event, onCancel, initialShowQr = 
   const eventDate = new Date(`${event.date}T${event.time || "00:00"}:00`);
   const paid = isBookingPaid(booking);
   const ticketCodes = booking.ticketCodes || [booking.qrValue].filter(Boolean);
-  const canCancel = ["pending", "confirmed"].includes(booking.status) && eventDate.getTime() - Date.now() > 48 * 60 * 60 * 1000;
   const isPast = eventDate < new Date() || booking.status === "used";
   const DownloadIcon = downloading ? LoaderCircle : Download;
   const handleDownload = async () => {
@@ -271,7 +270,6 @@ export default function BookingCard({ booking, event, onCancel, initialShowQr = 
       <div className="booking-card__actions">
         {paid ? <><button type="button" onClick={() => setShowQr((value) => !value)} className={`btn btn-sm ${showQr ? "btn-dark" : "btn-primary"}`}><QrCode size={15} />{showQr ? "Ẩn mã vé" : "Mở mã vé"}</button><button type="button" onClick={handleDownload} disabled={downloading} className="btn btn-secondary btn-sm"><DownloadIcon size={15} className={downloading ? "animate-spin" : ""} />{downloading ? "Đang tạo ảnh…" : "Tải vé dạng ảnh"}</button></> : <Link to={`/payment/pending?booking=${booking.id}`} className="btn btn-primary btn-sm"><Clock3 size={15} />Hoàn tất thanh toán</Link>}
         <Link to={`/events/${event.id}`} className="booking-card__details-link">Chi tiết sự kiện <ArrowUpRight size={14} /></Link>
-        {canCancel && onCancel && <button type="button" onClick={() => onCancel(booking)} className="booking-card__cancel"><XCircle size={15} />Hủy vé</button>}
         {isPast && booking.status === "used" && <span className="booking-card__used">Vé đã sử dụng</span>}
       </div>
     </article>

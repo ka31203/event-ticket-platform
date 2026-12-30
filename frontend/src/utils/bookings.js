@@ -36,7 +36,7 @@ export const buildPaymentQrValue = (booking) => {
   const bin = detail.bin || BANK_ACCOUNT.bin;
 
   // VietQR (Napas/EMVCo) - app ngân hàng quét được, tự điền STK + số tiền + nội dung.
-  if (booking.paymentMethod === "Chuyển khoản" || booking.paymentMethod === "MoMo" || booking.paymentMethod === "VNPay") {
+  if (["Chuyển khoản", "MBBANK", "MB Bank", "MoMo"].includes(booking.paymentMethod)) {
     return buildVietQrPayload({
       bankBin: bin,
       accountNumber: account,

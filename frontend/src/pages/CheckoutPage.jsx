@@ -515,7 +515,7 @@ export default function CheckoutPage() {
             onContinue={submit}
             continueDisabled={submitting || secondsLeft === 0}
             continueLabel={submitting ? "Đang xử lý..." : "Xác nhận thanh toán"}
-            note="Bằng cách xác nhận, bạn đồng ý với điều khoản sử dụng và chính sách hủy vé."
+            note="Bằng cách xác nhận, bạn đồng ý với điều khoản sử dụng. Đơn chưa thanh toán sẽ tự hết hạn; đơn đã thanh toán không hỗ trợ tự hủy trực tuyến."
           />
           <p className="mt-2 flex items-center justify-center gap-1.5 text-[11px] text-muted-2">
             <CheckCircle2 size={13} className="text-success" />

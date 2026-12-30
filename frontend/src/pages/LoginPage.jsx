@@ -142,7 +142,7 @@ export default function LoginPage() {
             {[
               "Lưu toàn bộ vé và mã QR tại một nơi",
               "Nhận gợi ý sự kiện theo thành phố bạn chọn",
-              "Hủy vé và cập nhật thông tin trong vài bước",
+              "Tra cứu đơn hàng và gửi lại biên nhận khi cần",
             ].map((item) => (
               <li key={item} className="flex items-center gap-2.5">
                 <span className="grid h-5 w-5 place-items-center rounded-full bg-accent/20 text-accent">
